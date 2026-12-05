@@ -82,7 +82,7 @@ export const auditLog = sqliteTable(
     id: integer('id').primaryKey({ autoIncrement: true }),
     at: integer('at').notNull(),
     actor: text('actor').notNull(),
-    entity: text('entity', { enum: ['person', 'union', 'union_child', 'settings'] }).notNull(),
+    entity: text('entity', { enum: ['person', 'union', 'union_child', 'settings', 'invite'] }).notNull(),
     entityId: text('entity_id').notNull(),
     action: text('action', { enum: ['create', 'update', 'delete'] }).notNull(),
     before: text('before', { mode: 'json' }),
@@ -90,3 +90,14 @@ export const auditLog = sqliteTable(
   },
   (t) => [index('audit_log_entity_idx').on(t.entity, t.entityId), index('audit_log_at_idx').on(t.at)],
 );
+
+/** Danh sách email được mời xem gia phả và vai trò của họ. */
+export const invites = sqliteTable('invites', {
+  /** Email viết thường. */
+  email: text('email').primaryKey(),
+  role: text('role', { enum: ['admin', 'viewer'] }).notNull(),
+  invitedAt: integer('invited_at').notNull(),
+  invitedBy: text('invited_by').notNull(),
+});
+
+export * from './auth-schema';

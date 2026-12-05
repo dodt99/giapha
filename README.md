@@ -13,11 +13,18 @@ Thiết kế chi tiết: [docs/design.md](docs/design.md).
 
 ```sh
 npm ci                     # cài gói (tự sinh kiểu cho Worker: worker-configuration.d.ts)
+cp .dev.vars.example .dev.vars   # điền Google Client ID/Secret, BETTER_AUTH_SECRET, ADMIN_EMAIL
 npm run db:migrate:local   # tạo bảng trong D1 cục bộ (.wrangler/)
 npm run dev                # http://localhost:5173, chạy cả giao diện lẫn Worker + D1 cục bộ
 ```
 
-Chưa có đăng nhập (bước 4) nên các API dữ liệu đang trả 401 khi chạy thật; test dùng đăng nhập giả lập.
+Lấy Google Client ID/Secret: xem [docs/huong-dan-dang-nhap-google.md](docs/huong-dan-dang-nhap-google.md).
+
+## Đăng nhập và phân quyền
+
+- Đăng nhập bằng Google (Better Auth, phiên lưu 30 ngày trong cookie HttpOnly).
+- `ADMIN_EMAIL` luôn là admin. Những người khác phải được admin mời ở trang **Người dùng** (`/nguoi-dung`), với quyền *Chỉ xem* hoặc *Quản trị*.
+- Email chưa được mời không tạo được tài khoản; đã đăng nhập mà bị bỏ mời thì API trả 403 ngay.
 
 ## Database
 
@@ -37,6 +44,7 @@ npm test               # unit test (src/shared) + test Worker chạy trong worke
 ```
 src/client/   giao diện React (SPA)
 src/worker/   API (Hono) chạy trên Cloudflare Workers
+  auth/       đăng nhập Google (Better Auth), vai trò, middleware kiểm tra quyền
   db/         schema Drizzle
   services/   xử lý dữ liệu, kiểm tra ràng buộc, nhật ký thay đổi
   routes/     các đường dẫn API
@@ -49,6 +57,7 @@ migrations/   migration SQL cho D1
 1. `npx wrangler login`
 2. `npx wrangler d1 create giapha`, chép `database_id` vào `wrangler.jsonc`
 3. `npm run db:migrate:remote`
-4. `npm run deploy`
+4. Khai báo 4 secret đăng nhập bằng `npx wrangler secret put …` (xem [hướng dẫn](docs/huong-dan-dang-nhap-google.md#chạy-thật-trên-cloudflare))
+5. `npm run deploy`
 
-Hướng dẫn đầy đủ (đăng nhập Google, admin đầu tiên, sao lưu) sẽ bổ sung ở bước triển khai.
+Hướng dẫn đầy đủ (sao lưu, tên miền riêng) sẽ bổ sung ở bước triển khai.

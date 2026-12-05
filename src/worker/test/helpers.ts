@@ -3,21 +3,32 @@ import { expect } from 'vitest';
 import type { MutationResult, PersonCreate } from '../../shared/api';
 import type { Person, Union, UnionChild } from '../../shared/types';
 import { createApp } from '../app';
-import type { Authenticator } from '../auth';
-import { HttpError } from '../errors';
+import type { AuthProvider } from '../auth';
 
-/** Đăng nhập giả lập cho test: header x-test-role = admin | viewer, không có thì chưa đăng nhập. */
-const testAuth: Authenticator = async (c, next) => {
-  const role = c.req.header('x-test-role');
-  if (role !== 'admin' && role !== 'viewer') throw new HttpError(401, 'Chưa đăng nhập');
-  c.set('user', { email: `${role}@example.com`, role });
-  await next();
+/** Admin gốc (ADMIN_EMAIL trong vitest.config.ts) và người xem được mời sẵn (test/setup.ts). */
+export const ADMIN_EMAIL = 'admin@example.com';
+export const VIEWER_EMAIL = 'viewer@example.com';
+
+/**
+ * Đăng nhập giả lập: header x-test-email là email của phiên đăng nhập. Vai trò
+ * vẫn tính thật từ ADMIN_EMAIL và bảng invites.
+ */
+const testAuth: AuthProvider = {
+  isConfigured: () => true,
+  handle: async (c) => c.json({ error: 'không dùng trong test' }, 404),
+  getSessionUser: async (c) => {
+    const email = c.req.header('x-test-email');
+    return email ? { email, name: email.split('@')[0]!, image: null } : null;
+  },
 };
 
-const app = createApp({ authenticate: testAuth });
+const app = createApp({ auth: testAuth });
 
 export interface RequestOptions {
+  /** Đăng nhập với vai trò có sẵn; null là chưa đăng nhập. Mặc định admin. */
   role?: 'admin' | 'viewer' | null;
+  /** Đăng nhập bằng một email bất kỳ (bỏ qua `role`). */
+  as?: string;
   body?: unknown;
   rawBody?: string;
   headers?: Record<string, string>;
@@ -26,7 +37,8 @@ export interface RequestOptions {
 export function call(method: string, path: string, opts: RequestOptions = {}) {
   const headers: Record<string, string> = { ...opts.headers };
   const role = opts.role === undefined ? 'admin' : opts.role;
-  if (role) headers['x-test-role'] = role;
+  const email = opts.as ?? (role === 'admin' ? ADMIN_EMAIL : role === 'viewer' ? VIEWER_EMAIL : null);
+  if (email) headers['x-test-email'] = email;
   let body: string | undefined = opts.rawBody;
   if (opts.body !== undefined) body = JSON.stringify(opts.body);
   if (body !== undefined) headers['content-type'] = 'application/json';

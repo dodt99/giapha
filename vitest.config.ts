@@ -15,7 +15,15 @@ export default defineConfig({
         plugins: [
           cloudflareTest(async () => ({
             wrangler: { configPath: './wrangler.jsonc' },
-            miniflare: { bindings: { TEST_MIGRATIONS: await readD1Migrations('./migrations') } },
+            miniflare: {
+              bindings: {
+                TEST_MIGRATIONS: await readD1Migrations('./migrations'),
+                ADMIN_EMAIL: 'Admin@Example.com',
+                BETTER_AUTH_SECRET: 'test-secret-for-vitest-only-0123456789abcdef',
+                GOOGLE_CLIENT_ID: 'test-client-id.apps.googleusercontent.com',
+                GOOGLE_CLIENT_SECRET: 'test-client-secret',
+              },
+            },
           })),
         ],
         test: {

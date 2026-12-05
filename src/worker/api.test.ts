@@ -6,10 +6,10 @@ describe('Worker', () => {
   it('GET /api/health trả về ok khi D1 hoạt động (không cần đăng nhập)', async () => {
     const res = await exports.default.fetch('http://localhost/api/health');
     expect(res.status).toBe(200);
-    expect(await res.json()).toEqual({ ok: true });
+    expect(await res.json()).toEqual({ ok: true, authConfigured: true });
   });
 
-  it('khi chưa cấu hình đăng nhập, API dữ liệu trả 401', async () => {
+  it('chưa có cookie đăng nhập → API dữ liệu trả 401', async () => {
     const res = await exports.default.fetch('http://localhost/api/tree');
     expect(res.status).toBe(401);
     expect(await res.json()).toEqual({ error: 'Chưa đăng nhập' });
@@ -19,6 +19,28 @@ describe('Worker', () => {
 describe('đăng nhập và phân quyền', () => {
   it('chưa đăng nhập → 401', async () => {
     await expectJson(call('GET', '/tree', { role: null }), 401);
+  });
+
+  it('đăng nhập Google nhưng chưa được mời → 403', async () => {
+    expect(await expectJson(call('GET', '/tree', { as: 'la@example.com' }), 403)).toEqual({
+      error: 'Tài khoản này chưa được mời xem gia phả',
+    });
+  });
+
+  it('admin gốc nhận theo ADMIN_EMAIL, không phân biệt hoa thường', async () => {
+    await expectJson(call('GET', '/audit', { as: 'ADMIN@example.COM' }), 200);
+  });
+
+  it('GET /api/me cho biết ai đang đăng nhập và vai trò', async () => {
+    expect(await expectJson(call('GET', '/me', { role: null }), 200)).toEqual({ user: null });
+    expect(await expectJson(call('GET', '/me', { role: 'viewer' }), 200)).toEqual({
+      user: { email: 'viewer@example.com', name: 'viewer', image: null, role: 'viewer' },
+    });
+    expect(await expectJson(call('GET', '/me', { as: 'la@example.com' }), 200)).toMatchObject({
+      user: { email: 'la@example.com', role: null },
+    });
+    const res = await call('GET', '/me');
+    expect(res.headers.get('Cache-Control')).toBe('private, no-store');
   });
 
   it('người xem đọc được nhưng không sửa được', async () => {

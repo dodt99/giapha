@@ -148,8 +148,10 @@ meta            (data_version INTEGER)              -- tăng sau mỗi lần ghi
 invites         (email TEXT PRIMARY KEY, role TEXT, invited_at INTEGER, invited_by TEXT)  -- role: admin | viewer
 calendar_tokens (token TEXT PRIMARY KEY, user_id TEXT, created_at INTEGER, revoked_at INTEGER)
 audit_log       (id, at, user_id, entity, entity_id, action, before_json, after_json)
--- và các bảng của Better Auth: user, session, account, verification
+-- và các bảng của Better Auth: auth_user, auth_session, auth_account, auth_verification
 ```
+
+Email trong `invites` luôn lưu chữ thường. Admin gốc (`ADMIN_EMAIL`) không nằm trong bảng này.
 
 ### 3.4 Tính đời thứ mấy
 
@@ -211,11 +213,14 @@ audit_log       (id, at, user_id, entity, entity_id, action, before_json, after_
 
 ## 6. Đăng nhập và phân quyền
 
-- Better Auth với đăng nhập Google. Chưa có tên miền riêng nên chưa gửi được mã OTP qua email; khi có tên miền sẽ thêm (gửi bằng Resend).
-- Chỉ email có trong bảng `invites` mới đăng nhập được; chặn ngay trong hook của Better Auth. Người xem cần tài khoản Google (Gmail).
+- Better Auth với đăng nhập Google. Chưa có tên miền riêng nên chưa gửi được mã OTP qua email; khi có tên miền sẽ thêm (gửi bằng Resend). Cách tạo OAuth client: [huong-dan-dang-nhap-google.md](huong-dan-dang-nhap-google.md).
+- Chỉ email có trong bảng `invites` (hoặc `ADMIN_EMAIL`) mới tạo được tài khoản: hook `databaseHooks.user.create.before` của Better Auth từ chối, Google callback chuyển về `/?error=not_invited`. Người xem cần tài khoản Google (Gmail).
+- Vai trò không lưu trong phiên mà tính lại ở mỗi request từ `ADMIN_EMAIL` và bảng `invites`, nên đổi quyền hay bỏ mời có hiệu lực ngay. Đã có phiên mà không còn được mời thì API trả 403, giao diện hiện trang "Tài khoản chưa được mời".
 - Hai vai trò: `admin` và `viewer`. Sau này thêm `editor` phụ trách từng chi.
-- Mọi đường dẫn `/api/*` đều bắt buộc đăng nhập; các thao tác ghi kiểm tra quyền admin. Cookie HttpOnly, SameSite=Lax.
-- Admin đầu tiên được khai báo qua biến môi trường `ADMIN_EMAIL`.
+- Mọi đường dẫn `/api/*` đều bắt buộc đăng nhập, trừ `/api/health`, `/api/me` và `/api/auth/*`; các thao tác ghi kiểm tra quyền admin. Cookie HttpOnly, SameSite=Lax, phiên 30 ngày (tự gia hạn mỗi ngày khi còn dùng); Better Auth kiểm tra Origin với request có cookie để chống CSRF.
+- Admin gốc được khai báo qua biến môi trường `ADMIN_EMAIL`: luôn là admin, không sửa hay xóa được từ giao diện. Admin không tự hạ quyền hay tự xóa mình được.
+- Lời mời được ghi nhật ký (`audit_log`, entity `invite`) nhưng không tăng `data_version`, vì không đổi dữ liệu gia phả.
+- Trong Worker, Better Auth được tạo cho từng request (cần `env` và D1 của request), `baseURL` lấy theo địa chỉ request nên chạy được cả `localhost` lẫn `*.workers.dev` mà không cần cấu hình thêm.
 
 ## 7. API (phác thảo)
 
@@ -231,7 +236,12 @@ POST   /api/unions/:id/children           admin: gắn con vào cặp
 PATCH  /api/unions/:id/children/:childId  admin: đổi loại con (ruột/nuôi/riêng), thứ tự con
 DELETE /api/unions/:id/children/:childId  admin
 PATCH  /api/settings                      admin
-GET    /api/invites                       admin (và POST, DELETE)
+GET    /api/me                            người đang đăng nhập và vai trò ({ user: null } nếu chưa đăng nhập)
+GET    /api/invites                       admin: { ownerEmail, invites }
+POST   /api/invites                       admin: { email, role }
+PATCH  /api/invites/:email                admin: đổi quyền
+DELETE /api/invites/:email                admin: bỏ mời
+GET    /api/auth/*, POST /api/auth/*      Better Auth: sign-in/social, callback/google, sign-out…
 GET    /api/audit                         admin
 GET    /api/export.json                   admin
 POST   /api/me/calendar-token             tạo hoặc đổi link lịch của mình
@@ -242,7 +252,7 @@ Mỗi thao tác ghi chạy trong một D1 batch (transaction), gồm: thay đổ
 
 Kiểm tra vòng lặp (một người không được làm con của chính con cháu mình) dùng truy vấn đệ quy `WITH RECURSIVE` trong D1, chỉ đọc nhánh con cháu liên quan chứ không đọc cả cây, để tiết kiệm hạn mức đọc của gói miễn phí.
 
-Bảng `invites` được thêm ở bước 4 (đăng nhập), bảng `calendar_tokens` ở bước 7 (lịch ngày giỗ).
+Bảng `calendar_tokens` được thêm ở bước 7 (lịch ngày giỗ).
 
 ## 8. PWA và xem offline
 
@@ -275,7 +285,7 @@ giapha/
 ## 11. Kiểm thử
 
 - Unit (Vitest): âm lịch, quy tắc giỗ, FlexDate, tính đời, layout phả đồ, tìm kiếm không dấu.
-- API (vitest-pool-workers với D1 chạy cục bộ): phân quyền, ràng buộc dữ liệu, nhật ký, ETag.
+- API (@cloudflare/vitest-plugin, chạy trong workerd với D1 cục bộ): phân quyền, ràng buộc dữ liệu, nhật ký, ETag. Đăng nhập kiểm tra bằng Better Auth thật với phiên tạo sẵn trong D1 và cookie ký đúng cách.
 - E2E (Playwright): giả lập đăng nhập, nhập một gia đình 3 đời có 2 vợ, xem phả đồ, xem ngày giỗ.
 - Dữ liệu giả 5.000 người để thử hiệu năng phả đồ trên điện thoại.
 

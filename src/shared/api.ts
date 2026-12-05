@@ -133,6 +133,41 @@ export const DEFAULT_SETTINGS: Settings = {
   calendarCutoverYear: DEFAULT_CUTOVER_YEAR,
 };
 
+// ---------- Người dùng và lời mời ----------
+
+export const roleSchema = z.enum(['admin', 'viewer']);
+export type Role = z.infer<typeof roleSchema>;
+
+export const inviteCreateSchema = z.strictObject({
+  email: z
+    .string()
+    .trim()
+    .toLowerCase()
+    .pipe(z.email('Email không hợp lệ')),
+  role: roleSchema.default('viewer'),
+});
+export type InviteCreate = z.input<typeof inviteCreateSchema>;
+
+export const inviteUpdateSchema = z.strictObject({ role: roleSchema });
+
+export interface Invite {
+  email: string;
+  role: Role;
+  invitedAt: number;
+  invitedBy: string;
+}
+
+export interface InviteList {
+  /** Admin gốc (khai báo bằng biến môi trường ADMIN_EMAIL), luôn có quyền admin. */
+  ownerEmail: string | null;
+  invites: Invite[];
+}
+
+/** Người đang đăng nhập (GET /api/me). `role` null nghĩa là đã đăng nhập Google nhưng chưa được mời. */
+export interface MeResponse {
+  user: { email: string; name: string; image: string | null; role: Role | null } | null;
+}
+
 // ---------- Kết quả trả về ----------
 
 /** Toàn bộ dữ liệu gia phả (GET /api/tree). */
@@ -154,7 +189,7 @@ export interface AuditEntry {
   id: number;
   at: number;
   actor: string;
-  entity: 'person' | 'union' | 'union_child' | 'settings';
+  entity: 'person' | 'union' | 'union_child' | 'settings' | 'invite';
   entityId: string;
   action: 'create' | 'update' | 'delete';
   before: unknown;

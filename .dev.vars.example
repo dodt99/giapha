@@ -1,0 +1,12 @@
+# Chép file này thành .dev.vars (đã có trong .gitignore) rồi điền giá trị thật.
+# Hướng dẫn lấy Google Client ID/Secret: docs/huong-dan-dang-nhap-google.md
+
+# Chuỗi bí mật ký cookie đăng nhập, tạo bằng: openssl rand -base64 32
+BETTER_AUTH_SECRET=
+
+# Từ Google Cloud Console > APIs & Services > Credentials > OAuth client (Web application)
+GOOGLE_CLIENT_ID=
+GOOGLE_CLIENT_SECRET=
+
+# Email Google của admin gốc: luôn có quyền admin, dùng để mời những người khác
+ADMIN_EMAIL=
