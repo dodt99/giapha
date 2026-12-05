@@ -44,6 +44,8 @@ export interface Union {
   status: UnionStatus;
   startDate: FlexDate | null;
   notes: string | null;
+  createdAt: number;
+  updatedAt: number;
 }
 
 /** Con của một cặp hôn nhân. */

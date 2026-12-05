@@ -1,0 +1,168 @@
+/**
+ * Dữ liệu trao đổi giữa giao diện và API: schema kiểm tra đầu vào (dùng chung
+ * cho client và Worker) và kiểu dữ liệu trả về.
+ */
+import { z } from 'zod';
+import './zod-vi';
+import { DEFAULT_CUTOVER_YEAR } from './lunar';
+import { flexDateSchema } from './flexdate';
+import { DEFAULT_GIO_RULES } from './gio';
+import {
+  childKindSchema,
+  genderSchema,
+  livingSchema,
+  unionStatusSchema,
+  type Person,
+  type Union,
+  type UnionChild,
+} from './types';
+
+/** Chuỗi tùy chọn: bỏ khoảng trắng hai đầu, chuỗi rỗng coi như không có. */
+const optionalText = (max: number) =>
+  z
+    .string()
+    .trim()
+    .max(max)
+    .nullish()
+    .transform((v) => (v ? v : null));
+
+const rank = z.number().int().min(1).max(99).nullish();
+
+// ---------- Người ----------
+
+const personFields = {
+  fullName: z.string().trim().min(1, 'Cần nhập họ tên').max(200),
+  commonName: optionalText(200),
+  otherNames: optionalText(500),
+  gender: genderSchema,
+  living: livingSchema,
+  birth: flexDateSchema.nullish().transform((v) => v ?? null),
+  death: flexDateSchema.nullish().transform((v) => v ?? null),
+  burialPlace: optionalText(500),
+  notes: optionalText(20000),
+};
+
+const aliveWithoutDeath = (v: { living?: string; death?: unknown }) => !(v.living === 'alive' && v.death);
+const aliveMessage = { message: 'Người còn sống thì không có ngày mất', path: ['death'] };
+
+export const personCreateSchema = z.strictObject(personFields).refine(aliveWithoutDeath, aliveMessage);
+export type PersonCreate = z.input<typeof personCreateSchema>;
+
+/** Sửa người: chỉ gửi các trường cần đổi. */
+export const personUpdateSchema = z
+  .strictObject(personFields)
+  .partial()
+  .refine((v) => Object.keys(v).length > 0, 'Không có thông tin nào để sửa');
+export type PersonUpdate = z.input<typeof personUpdateSchema>;
+
+export { aliveWithoutDeath as isPersonConsistent };
+
+// ---------- Hôn nhân ----------
+
+export const unionCreateSchema = z.strictObject({
+  partner1Id: z.string().min(1),
+  partner2Id: z.string().min(1).nullish().transform((v) => v ?? null),
+  /** Cuộc hôn nhân thứ mấy của từng bên; bỏ trống thì tự xếp sau cùng. */
+  partner1Rank: rank,
+  partner2Rank: rank,
+  status: unionStatusSchema.default('married'),
+  startDate: flexDateSchema.nullish().transform((v) => v ?? null),
+  notes: optionalText(20000),
+});
+export type UnionCreate = z.input<typeof unionCreateSchema>;
+
+export const unionUpdateSchema = z
+  .strictObject({
+    partner2Id: z.string().min(1).nullable(),
+    partner1Rank: z.number().int().min(1).max(99).nullable(),
+    partner2Rank: z.number().int().min(1).max(99).nullable(),
+    status: unionStatusSchema,
+    startDate: flexDateSchema.nullable(),
+    notes: optionalText(20000),
+  })
+  .partial()
+  .refine((v) => Object.keys(v).length > 0, 'Không có thông tin nào để sửa');
+export type UnionUpdate = z.input<typeof unionUpdateSchema>;
+
+// ---------- Con ----------
+
+export const childLinkSchema = z.strictObject({
+  childId: z.string().min(1),
+  kind: childKindSchema.default('biological'),
+  /** Con thứ mấy; bỏ trống thì tự xếp sau cùng. */
+  birthOrder: z.number().int().min(1).max(99).nullish(),
+});
+export type ChildLinkInput = z.input<typeof childLinkSchema>;
+
+export const childLinkUpdateSchema = z
+  .strictObject({
+    kind: childKindSchema,
+    birthOrder: z.number().int().min(1).max(99).nullable(),
+  })
+  .partial()
+  .refine((v) => Object.keys(v).length > 0, 'Không có thông tin nào để sửa');
+export type ChildLinkUpdate = z.input<typeof childLinkUpdateSchema>;
+
+// ---------- Cài đặt ----------
+
+export const gioRulesSchema = z.strictObject({
+  leapMonth: z.enum(['regular', 'leap-if-exists']),
+  missingDay30: z.enum(['last-day', 'next-day']),
+});
+
+export const settingsSchema = z.strictObject({
+  /** Tên dòng họ, ví dụ "Họ Nguyễn Đình – làng X". */
+  clanName: z.string().trim().max(200),
+  /** Thủy tổ: gốc của phả đồ, đời 1. */
+  rootPersonId: z.string().min(1).nullable(),
+  gioRules: gioRulesSchema,
+  /** Năm bắt đầu dùng âm lịch múi giờ 7 (1968 miền Bắc, 1976 miền Nam). */
+  calendarCutoverYear: z.number().int().min(1900).max(2000),
+});
+export type Settings = z.infer<typeof settingsSchema>;
+
+export const settingsUpdateSchema = settingsSchema
+  .partial()
+  .refine((v) => Object.keys(v).length > 0, 'Không có thông tin nào để sửa');
+export type SettingsUpdate = z.input<typeof settingsUpdateSchema>;
+
+export const DEFAULT_SETTINGS: Settings = {
+  clanName: '',
+  rootPersonId: null,
+  gioRules: DEFAULT_GIO_RULES,
+  calendarCutoverYear: DEFAULT_CUTOVER_YEAR,
+};
+
+// ---------- Kết quả trả về ----------
+
+/** Toàn bộ dữ liệu gia phả (GET /api/tree). */
+export interface TreeData {
+  version: number;
+  persons: Person[];
+  unions: Union[];
+  children: UnionChild[];
+  settings: Settings;
+}
+
+/** Kết quả của một thao tác ghi: phiên bản dữ liệu mới và đối tượng vừa ghi. */
+export interface MutationResult<T> {
+  version: number;
+  data: T;
+}
+
+export interface AuditEntry {
+  id: number;
+  at: number;
+  actor: string;
+  entity: 'person' | 'union' | 'union_child' | 'settings';
+  entityId: string;
+  action: 'create' | 'update' | 'delete';
+  before: unknown;
+  after: unknown;
+}
+
+/** Lỗi trả về từ API. */
+export interface ApiError {
+  error: string;
+  issues?: { path: string; message: string }[];
+}

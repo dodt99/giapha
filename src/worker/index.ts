@@ -1,8 +1,5 @@
-import { Hono } from 'hono';
-import { api } from './api';
+import { createApp } from './app';
+import { authenticateNotConfigured } from './auth';
 
-const app = new Hono<{ Bindings: Env }>();
-
-app.route('/api', api);
-
-export default app;
+// Đăng nhập Google được thêm ở bước 4; tạm thời mọi API cần đăng nhập đều trả 401.
+export default createApp({ authenticate: authenticateNotConfigured });

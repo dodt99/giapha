@@ -12,9 +12,17 @@ Thiết kế chi tiết: [docs/design.md](docs/design.md).
 ## Chạy trên máy
 
 ```sh
-npm ci                 # cài gói (tự sinh kiểu cho Worker: worker-configuration.d.ts)
-npm run dev            # http://localhost:5173, chạy cả giao diện lẫn Worker + D1 cục bộ
+npm ci                     # cài gói (tự sinh kiểu cho Worker: worker-configuration.d.ts)
+npm run db:migrate:local   # tạo bảng trong D1 cục bộ (.wrangler/)
+npm run dev                # http://localhost:5173, chạy cả giao diện lẫn Worker + D1 cục bộ
 ```
+
+Chưa có đăng nhập (bước 4) nên các API dữ liệu đang trả 401 khi chạy thật; test dùng đăng nhập giả lập.
+
+## Database
+
+- Schema: `src/worker/db/schema.ts` (Drizzle ORM). Migration SQL nằm trong `migrations/`.
+- Đổi schema: sửa `schema.ts` rồi chạy `npx drizzle-kit generate --name <tên>` để sinh migration mới, sau đó `npm run db:migrate:local`.
 
 ## Kiểm tra
 
@@ -29,6 +37,9 @@ npm test               # unit test (src/shared) + test Worker chạy trong worke
 ```
 src/client/   giao diện React (SPA)
 src/worker/   API (Hono) chạy trên Cloudflare Workers
+  db/         schema Drizzle
+  services/   xử lý dữ liệu, kiểm tra ràng buộc, nhật ký thay đổi
+  routes/     các đường dẫn API
 src/shared/   code dùng chung: âm lịch, ngày giỗ, ngày tháng linh hoạt, tính đời, tìm kiếm
 migrations/   migration SQL cho D1
 ```

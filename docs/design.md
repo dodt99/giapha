@@ -228,6 +228,7 @@ POST   /api/unions                        admin: tạo hôn nhân
 PATCH  /api/unions/:id                    admin
 DELETE /api/unions/:id                    admin
 POST   /api/unions/:id/children           admin: gắn con vào cặp
+PATCH  /api/unions/:id/children/:childId  admin: đổi loại con (ruột/nuôi/riêng), thứ tự con
 DELETE /api/unions/:id/children/:childId  admin
 PATCH  /api/settings                      admin
 GET    /api/invites                       admin (và POST, DELETE)
@@ -237,7 +238,11 @@ POST   /api/me/calendar-token             tạo hoặc đổi link lịch của 
 GET    /cal/:token.ics                    không cần đăng nhập, xác thực bằng token
 ```
 
-Mỗi thao tác ghi chạy trong một D1 batch (transaction), gồm: thay đổi dữ liệu, ghi `audit_log` và tăng `data_version`.
+Mỗi thao tác ghi chạy trong một D1 batch (transaction), gồm: thay đổi dữ liệu, ghi `audit_log` và tăng `data_version`. Thao tác ghi trả về `{ version, data }`; lỗi trả về `{ error, issues? }` với thông báo tiếng Việt (400 dữ liệu sai, 401 chưa đăng nhập, 403 không phải admin, 404 không tìm thấy, 409 trùng hoặc mâu thuẫn).
+
+Kiểm tra vòng lặp (một người không được làm con của chính con cháu mình) dùng truy vấn đệ quy `WITH RECURSIVE` trong D1, chỉ đọc nhánh con cháu liên quan chứ không đọc cả cây, để tiết kiệm hạn mức đọc của gói miễn phí.
+
+Bảng `invites` được thêm ở bước 4 (đăng nhập), bảng `calendar_tokens` ở bước 7 (lịch ngày giỗ).
 
 ## 8. PWA và xem offline
 
