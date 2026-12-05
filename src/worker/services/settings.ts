@@ -36,8 +36,8 @@ export async function updateSettings(db: Db, actor: string, patch: Partial<Setti
       .values({ key, value })
       .onConflictDoUpdate({ target: settings.key, set: { value } }),
   );
-  const version = await commit(db, actor, statements, [
+  const { version, changes } = await commit(db, actor, statements, [
     { entity: 'settings', entityId: 'settings', action: 'update', before, after },
   ]);
-  return { version, data: after };
+  return { version, data: after, changes };
 }

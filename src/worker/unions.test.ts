@@ -21,7 +21,14 @@ describe('hôn nhân', () => {
 
   it('chỉ biết một bên (ví dụ chỉ biết cha)', async () => {
     const father = await addPerson('Cha');
-    expect(await marry(father.id, null)).toMatchObject({ partner2Id: null, partner2Rank: null });
+    expect(await marry(father.id, null)).toMatchObject({ partner1Rank: null, partner2Id: null, partner2Rank: null });
+  });
+
+  it('cặp "chỉ có một người" không chiếm thứ tự hôn nhân', async () => {
+    const a = await addPerson('A');
+    await marry(a.id, null);
+    const b = await addPerson('B', { gender: 'female' });
+    expect(await marry(a.id, b.id)).toMatchObject({ partner1Rank: 1, partner2Rank: 1 });
   });
 
   it('thứ tự ghi tay được giữ nguyên', async () => {
@@ -55,12 +62,12 @@ describe('hôn nhân', () => {
       call('PATCH', `/unions/${u.id}`, { body: { partner2Id: b.id, status: 'widowed' } }),
       200,
     );
-    expect(res.data).toMatchObject({ partner1Id: a.id, partner2Id: b.id, partner2Rank: 1, status: 'widowed' });
+    expect(res.data).toMatchObject({ partner1Id: a.id, partner1Rank: 1, partner2Id: b.id, partner2Rank: 1, status: 'widowed' });
     const cleared = await expectJson<MutationResult<Union>>(
       call('PATCH', `/unions/${u.id}`, { body: { partner2Id: null } }),
       200,
     );
-    expect(cleared.data).toMatchObject({ partner2Id: null, partner2Rank: null });
+    expect(cleared.data).toMatchObject({ partner1Rank: null, partner2Id: null, partner2Rank: null });
   });
 
   it('sửa: không cho người thứ hai là con của chính cặp đó hoặc con cháu của con', async () => {

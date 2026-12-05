@@ -6,6 +6,7 @@ import { HttpError } from './errors';
 import { adminRoutes } from './routes/admin';
 import { inviteRoutes } from './routes/invites';
 import { personRoutes } from './routes/persons';
+import { relativeRoutes } from './routes/relatives';
 import { treeRoutes } from './routes/tree';
 import { unionRoutes } from './routes/unions';
 
@@ -61,6 +62,7 @@ export function createApp({ auth }: AppDeps) {
   api.route('/tree', treeRoutes);
   api.route('/persons', personRoutes);
   api.route('/unions', unionRoutes);
+  api.route('/relatives', relativeRoutes);
   api.route('/invites', inviteRoutes);
   api.route('/', adminRoutes);
 

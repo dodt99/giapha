@@ -34,13 +34,13 @@ export async function createPerson(db: Db, actor: string, input: PersonFields): 
   checkConsistency(input);
   const now = Date.now();
   const person: Person = { id: crypto.randomUUID(), ...input, createdAt: now, updatedAt: now };
-  const version = await commit(
+  const { version, changes } = await commit(
     db,
     actor,
     [db.insert(persons).values(person)],
     [{ entity: 'person', entityId: person.id, action: 'create', after: person }],
   );
-  return { version, data: person };
+  return { version, data: person, changes };
 }
 
 export async function updatePerson(
@@ -52,18 +52,19 @@ export async function updatePerson(
   const before = await getPerson(db, id);
   const after: Person = { ...before, ...patch, updatedAt: Date.now() };
   checkConsistency(after);
-  const version = await commit(
+  const { version, changes } = await commit(
     db,
     actor,
     [db.update(persons).set(after).where(eq(persons.id, id))],
     [{ entity: 'person', entityId: id, action: 'update', before, after }],
   );
-  return { version, data: after };
+  return { version, data: after, changes };
 }
 
 /**
  * Xóa một người cùng các liên kết:
- * - Hôn nhân còn người kia: giữ lại (để con vẫn gắn với cha/mẹ còn lại), chỉ bỏ người bị xóa.
+ * - Hôn nhân còn người kia: giữ lại (để con vẫn gắn với cha/mẹ còn lại), chỉ bỏ người bị xóa;
+ *   cặp chỉ còn một người thì không còn thứ tự hôn nhân.
  * - Hôn nhân không còn ai: xóa luôn, các con của cặp đó không còn gắn với cặp này.
  * - Bỏ liên kết "là con của" của người bị xóa.
  * - Nếu người bị xóa là thủy tổ: bỏ chọn thủy tổ.
@@ -87,8 +88,8 @@ export async function deletePerson(db: Db, actor: string, id: string): Promise<M
     if (other) {
       const after =
         u.partner1Id === id
-          ? { ...u, partner1Id: other, partner1Rank: u.partner2Rank, partner2Id: null, partner2Rank: null }
-          : { ...u, partner2Id: null, partner2Rank: null };
+          ? { ...u, partner1Id: other, partner1Rank: null, partner2Id: null, partner2Rank: null }
+          : { ...u, partner1Rank: null, partner2Id: null, partner2Rank: null };
       const updated = { ...after, updatedAt: now };
       statements.push(db.update(unions).set(updated).where(eq(unions.id, u.id)));
       audits.push({ entity: 'union', entityId: u.id, action: 'update', before: u, after: updated });
@@ -123,6 +124,6 @@ export async function deletePerson(db: Db, actor: string, id: string): Promise<M
   statements.push(db.delete(persons).where(eq(persons.id, id)));
   audits.push({ entity: 'person', entityId: id, action: 'delete', before: person });
 
-  const version = await commit(db, actor, statements, audits);
-  return { version, data: { id } };
+  const { version, changes } = await commit(db, actor, statements, audits);
+  return { version, data: { id }, changes };
 }

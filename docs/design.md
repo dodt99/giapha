@@ -119,7 +119,7 @@ unions (
   id             TEXT PRIMARY KEY,
   partner1_id    TEXT NOT NULL REFERENCES persons(id),
   partner2_id    TEXT REFERENCES persons(id),  -- NULL nếu không rõ (ví dụ chỉ biết cha)
-  partner1_rank  INTEGER,   -- cuộc hôn nhân thứ mấy của partner1 (1 = vợ/chồng cả)
+  partner1_rank  INTEGER,   -- cuộc hôn nhân thứ mấy của partner1 (1 = vợ/chồng cả); NULL nếu cặp chỉ có một người
   partner2_rank  INTEGER,   -- cuộc hôn nhân thứ mấy của partner2
   status         TEXT,      -- married | divorced | widowed | unknown
   start_date     TEXT,      -- JSON FlexDate
@@ -139,6 +139,8 @@ union_children (
 - Mỗi người có tối đa một cặp cha mẹ ruột (`kind = biological`), có thể thêm cặp cha mẹ nuôi.
 - Không được tạo vòng lặp (một người không thể là tổ tiên của chính mình).
 - Xóa một người sẽ xóa luôn các liên kết của người đó, sau khi admin xác nhận. Thao tác được ghi nhật ký để khôi phục khi cần.
+
+**Thứ tự hôn nhân:** cặp "chỉ có một người" (`partner2_id` trống, ví dụ biết con nhưng chưa biết mẹ) không có thứ tự và không được tính khi tự đánh số. Nhờ vậy một người có một cặp như thế và một người vợ thì người vợ vẫn là "Vợ", không thành "Vợ hai". Khi bổ sung người thứ hai vào cặp, cặp mới được đánh số tiếp theo; bỏ người thứ hai ra (hoặc xóa người đó) thì thứ tự trở lại NULL. Nhãn hiển thị: có một vợ thì ghi "Vợ", từ hai vợ trở lên thì "Vợ cả", "Vợ hai", "Vợ ba"…
 
 ### 3.3 Bảng hệ thống
 
@@ -235,6 +237,7 @@ DELETE /api/unions/:id                    admin
 POST   /api/unions/:id/children           admin: gắn con vào cặp
 PATCH  /api/unions/:id/children/:childId  admin: đổi loại con (ruột/nuôi/riêng), thứ tự con
 DELETE /api/unions/:id/children/:childId  admin
+POST   /api/relatives                     admin: thêm vợ/chồng, con hoặc cha/mẹ cho một người, trong một lần ghi
 PATCH  /api/settings                      admin
 GET    /api/me                            người đang đăng nhập và vai trò ({ user: null } nếu chưa đăng nhập)
 GET    /api/invites                       admin: { ownerEmail, invites }
@@ -248,11 +251,37 @@ POST   /api/me/calendar-token             tạo hoặc đổi link lịch của 
 GET    /cal/:token.ics                    không cần đăng nhập, xác thực bằng token
 ```
 
-Mỗi thao tác ghi chạy trong một D1 batch (transaction), gồm: thay đổi dữ liệu, ghi `audit_log` và tăng `data_version`. Thao tác ghi trả về `{ version, data }`; lỗi trả về `{ error, issues? }` với thông báo tiếng Việt (400 dữ liệu sai, 401 chưa đăng nhập, 403 không phải admin, 404 không tìm thấy, 409 trùng hoặc mâu thuẫn).
+Mỗi thao tác ghi chạy trong một D1 batch (transaction), gồm: thay đổi dữ liệu, ghi `audit_log` và tăng `data_version`. Lỗi trả về `{ error, issues? }` với thông báo tiếng Việt (400 dữ liệu sai, 401 chưa đăng nhập, 403 không phải admin, 404 không tìm thấy, 409 trùng hoặc mâu thuẫn).
+
+**Kết quả ghi kèm phần thay đổi.** Thao tác ghi dữ liệu gia phả trả về `{ version, data, changes }`. `changes` liệt kê các dòng đã thêm, sửa, xóa (`persons`, `unions`, `children`, và `settings` nếu đổi), sinh ra từ chính các dòng `audit_log` của lần ghi đó. Giao diện áp `changes` vào bản cây đang giữ nếu `version` đúng bằng bản đang giữ cộng 1; lệch thì tải lại `/api/tree`. Nhờ vậy mỗi lần sửa không phải đọc lại cả cây (tiết kiệm hạn mức đọc D1). Test API tự kiểm tra với mọi thao tác ghi: áp `changes` vào dữ liệu trước khi ghi phải ra đúng dữ liệu trong D1 sau khi ghi.
+
+**`POST /api/relatives`** gom các bước "tạo người + tạo hoặc tìm cặp hôn nhân + gắn con" thành một lần ghi, để không bao giờ còn lại người "mồ côi" khi một bước bị lỗi. Người thân có thể là người mới (`person`) hoặc người đã có (`personId`), phải có đúng một trong hai.
+
+| `relation` | Trường riêng | Cách xử lý |
+| --- | --- | --- |
+| `spouse` | `rank?`, `status`, `unionId?` | Tạo cặp mới với người `of`. Có `unionId` thì điền người thân vào cặp "chỉ có người `of`" đó (các con chưa rõ mẹ/cha). |
+| `child` | `otherParentId` (null nếu không rõ), `kind`, `birthOrder?` | Tìm cặp `of` + `otherParentId` (hoặc cặp chỉ có `of`), chưa có thì tạo; gắn con, thứ tự con mặc định là tiếp theo. |
+| `parent` | `kind` (ruột hoặc nuôi) | Nếu đã biết một cha/mẹ cùng loại thì điền người thân vào cặp đó (người thân đã là vợ/chồng của cha/mẹ kia thì chuyển con sang cặp đó); chưa biết ai thì tạo cặp mới. Đã đủ cha mẹ ruột thì báo 409. |
+
+Các ràng buộc ở mục 3.2 (vòng lặp, một cặp cha mẹ ruột, không trùng cặp) được kiểm tra giống như khi gọi từng API riêng.
 
 Kiểm tra vòng lặp (một người không được làm con của chính con cháu mình) dùng truy vấn đệ quy `WITH RECURSIVE` trong D1, chỉ đọc nhánh con cháu liên quan chứ không đọc cả cây, để tiết kiệm hạn mức đọc của gói miễn phí.
 
 Bảng `calendar_tokens` được thêm ở bước 7 (lịch ngày giỗ).
+
+### Các trang giao diện
+
+| Đường dẫn | Trang |
+| --- | --- |
+| `/` | Trang chủ: thủy tổ, số người, số cặp, số đời; dữ liệu trống thì có nút "Thêm thủy tổ" |
+| `/nguoi` | Danh sách: tìm không dấu, lọc người chưa nối với thủy tổ |
+| `/nguoi/:id` | Hồ sơ: thông tin, ngày giỗ sắp tới, cha mẹ, anh chị em (cùng cha mẹ, cùng cha khác mẹ…), từng cuộc hôn nhân kèm các con |
+| `/nguoi/moi`, `/nguoi/:id/sua` | Thêm, sửa một người (admin) |
+| `/nguoi/:id/them/vo-chong`, `…/con`, `…/cha-me` | Thêm người thân: nhập người mới hoặc chọn người đã có (admin) |
+| `/cai-dat` | Tên dòng họ, thủy tổ, quy tắc giỗ, mốc đổi múi giờ âm lịch (admin) |
+| `/nguoi-dung` | Mời người xem, phân quyền (admin) |
+
+Người chỉ xem không thấy nút sửa nào; mở thẳng trang của admin thì được báo "Chỉ admin mới làm được việc này". Ô nhập ngày cho chọn dương lịch hoặc âm lịch, ngày/tháng/năm đều có thể bỏ trống, có "khoảng", "trước", "sau", tháng nhuận; nhập xong hiện ngay ngày quy đổi, ngày giỗ (với ngày mất), và cảnh báo nếu ngày đó không có trong lịch (ví dụ ngày 30 của tháng âm lịch chỉ có 29 ngày).
 
 ## 8. PWA và xem offline
 

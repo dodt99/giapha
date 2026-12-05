@@ -103,6 +103,62 @@ export const childLinkUpdateSchema = z
   .refine((v) => Object.keys(v).length > 0, 'Không có thông tin nào để sửa');
 export type ChildLinkUpdate = z.input<typeof childLinkUpdateSchema>;
 
+// ---------- Thêm người thân (một thao tác) ----------
+
+/** Người thân là người mới (`person`) hoặc người đã có trong gia phả (`personId`). */
+const relativeTarget = {
+  person: personCreateSchema.optional(),
+  personId: z.string().min(1).optional(),
+};
+
+const exactlyOneTarget = (v: { person?: unknown; personId?: string }) =>
+  (v.person === undefined) !== (v.personId === undefined);
+
+export const relativeCreateSchema = z
+  .discriminatedUnion('relation', [
+    z.strictObject({
+      relation: z.literal('spouse'),
+      /** Người được thêm vợ/chồng. */
+      of: z.string().min(1),
+      ...relativeTarget,
+      /** Cuộc hôn nhân thứ mấy của người `of`; bỏ trống thì xếp sau cùng. */
+      rank,
+      status: unionStatusSchema.default('married'),
+      /**
+       * Điền người thân vào một cặp "chỉ có người `of`" sẵn có (các con chưa rõ
+       * mẹ/cha) thay vì tạo cặp mới.
+       */
+      unionId: z.string().min(1).optional(),
+    }),
+    z.strictObject({
+      relation: z.literal('child'),
+      /** Cha hoặc mẹ. */
+      of: z.string().min(1),
+      ...relativeTarget,
+      /** Người kia (vợ/chồng của `of`); null nếu không rõ. */
+      otherParentId: z.string().min(1).nullish().transform((v) => v ?? null),
+      kind: childKindSchema.default('biological'),
+      birthOrder: z.number().int().min(1).max(99).nullish(),
+    }),
+    z.strictObject({
+      relation: z.literal('parent'),
+      /** Người được thêm cha/mẹ. */
+      of: z.string().min(1),
+      ...relativeTarget,
+      kind: z.enum(['biological', 'adopted']).default('biological'),
+    }),
+  ])
+  .refine(exactlyOneTarget, { message: 'Cần nhập người mới hoặc chọn một người đã có', path: ['person'] });
+export type RelativeCreate = z.input<typeof relativeCreateSchema>;
+export type RelativeCreateParsed = z.output<typeof relativeCreateSchema>;
+
+export interface RelativeResult {
+  /** Người thân vừa thêm hoặc vừa nối. */
+  person: Person;
+  /** Cặp hôn nhân chứa liên kết vừa tạo. */
+  unionId: string;
+}
+
 // ---------- Cài đặt ----------
 
 export const gioRulesSchema = z.strictObject({
@@ -179,10 +235,23 @@ export interface TreeData {
   settings: Settings;
 }
 
-/** Kết quả của một thao tác ghi: phiên bản dữ liệu mới và đối tượng vừa ghi. */
+/**
+ * Các dòng dữ liệu gia phả đã đổi sau một thao tác ghi. Giao diện áp vào bản
+ * đã tải để khỏi tải lại toàn bộ cây (xem applyTreeChanges).
+ */
+export interface TreeChanges {
+  persons: { upsert: Person[]; remove: string[] };
+  unions: { upsert: Union[]; remove: string[] };
+  children: { upsert: UnionChild[]; remove: { unionId: string; childId: string }[] };
+  /** Cài đặt mới (nếu có đổi). */
+  settings?: Settings;
+}
+
+/** Kết quả của một thao tác ghi: phiên bản dữ liệu mới, đối tượng vừa ghi và các thay đổi. */
 export interface MutationResult<T> {
   version: number;
   data: T;
+  changes: TreeChanges;
 }
 
 export interface AuditEntry {

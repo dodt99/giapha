@@ -96,7 +96,7 @@ describe('xóa người', () => {
     const t = await tree();
     expect(t.persons.map((p) => p.fullName).sort()).toEqual(['Con', 'Mẹ']);
     expect(t.unions).toHaveLength(1);
-    expect(t.unions[0]).toMatchObject({ id: u.id, partner1Id: mother.id, partner1Rank: 1, partner2Id: null });
+    expect(t.unions[0]).toMatchObject({ id: u.id, partner1Id: mother.id, partner1Rank: null, partner2Id: null });
     expect(t.children).toEqual([expect.objectContaining({ unionId: u.id, childId: child.id })]);
   });
 

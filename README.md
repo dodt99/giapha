@@ -26,6 +26,19 @@ Lấy Google Client ID/Secret: xem [docs/huong-dan-dang-nhap-google.md](docs/huo
 - `ADMIN_EMAIL` luôn là admin. Những người khác phải được admin mời ở trang **Người dùng** (`/nguoi-dung`), với quyền *Chỉ xem* hoặc *Quản trị*.
 - Email chưa được mời không tạo được tài khoản; đã đăng nhập mà bị bỏ mời thì API trả 403 ngay.
 
+## Các trang
+
+| Đường dẫn | Nội dung |
+| --- | --- |
+| `/` | Trang chủ: thủy tổ và số liệu chung. Chưa có dữ liệu thì bắt đầu bằng nút **Thêm thủy tổ** |
+| `/nguoi` | Danh sách mọi người, tìm không cần gõ dấu |
+| `/nguoi/:id` | Hồ sơ một người: ngày giỗ, cha mẹ, anh chị em, vợ/chồng và các con |
+| `/nguoi/:id/them/vo-chong` · `con` · `cha-me` | Thêm người thân (người mới hoặc chọn người đã có) |
+| `/cai-dat` | Tên dòng họ, thủy tổ, quy tắc giỗ |
+| `/nguoi-dung` | Mời người xem, phân quyền |
+
+Các nút thêm, sửa, xóa chỉ hiện với admin.
+
 ## Database
 
 - Schema: `src/worker/db/schema.ts` (Drizzle ORM). Migration SQL nằm trong `migrations/`.
@@ -36,19 +49,22 @@ Lấy Google Client ID/Secret: xem [docs/huong-dan-dang-nhap-google.md](docs/huo
 ```sh
 npm run lint
 npm run typecheck
-npm test               # unit test (src/shared) + test Worker chạy trong workerd
+npm test               # unit test (src/shared, src/client) + test Worker chạy trong workerd
 ```
 
 ## Cấu trúc
 
 ```
 src/client/   giao diện React (SPA)
+  pages/      các trang
+  components/ ô nhập (ngày âm/dương, chọn người…), hộp thoại, thành phần dùng chung
 src/worker/   API (Hono) chạy trên Cloudflare Workers
   auth/       đăng nhập Google (Better Auth), vai trò, middleware kiểm tra quyền
   db/         schema Drizzle
   services/   xử lý dữ liệu, kiểm tra ràng buộc, nhật ký thay đổi
   routes/     các đường dẫn API
-src/shared/   code dùng chung: âm lịch, ngày giỗ, ngày tháng linh hoạt, tính đời, tìm kiếm
+src/shared/   code dùng chung: âm lịch, ngày giỗ, ngày tháng linh hoạt, tính đời, tìm kiếm,
+              chỉ mục quan hệ (cha mẹ, anh chị em, nhãn "Vợ cả"…), áp thay đổi vào cây
 migrations/   migration SQL cho D1
 ```
 

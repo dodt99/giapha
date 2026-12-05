@@ -48,6 +48,14 @@ export function ErrorBox({ children }: { children: ReactNode }) {
   );
 }
 
+export function Notice({ children }: { children: ReactNode }) {
+  return (
+    <div role="status" className="rounded-lg bg-emerald-50 px-4 py-3 text-emerald-800 ring-1 ring-inset ring-emerald-200">
+      {children}
+    </div>
+  );
+}
+
 export function Spinner({ className = 'size-5' }: { className?: string }) {
   return (
     <svg className={`animate-spin ${className}`} viewBox="0 0 24 24" fill="none" aria-hidden="true">

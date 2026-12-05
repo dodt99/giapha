@@ -3,7 +3,11 @@ import {
   canChiOfYear,
   daysInSolarMonth,
   isValidSolarDate,
+  leapMonthOf,
+  lunarMonthDays,
   lunarToSolar,
+  MAX_YEAR,
+  MIN_YEAR,
   solarToJd,
   solarToLunar,
   type CalendarOptions,
@@ -138,4 +142,22 @@ export function formatFlexDateWithEquivalent(fd: FlexDate, opts?: CalendarOption
   }
   const solar = flexToSolar(fd, opts);
   return solar ? `${main} (${formatSolarParts(solar.y, solar.m, solar.d)} dương lịch)` : main;
+}
+
+/**
+ * Cảnh báo (không chặn lưu) khi ngày âm lịch không có trong lịch đã tính: năm
+ * không có tháng nhuận đó, hoặc tháng thiếu chỉ có 29 ngày. Sổ sách cũ đôi khi
+ * ghi theo lịch khác nên vẫn cho lưu, chỉ nhắc người nhập kiểm tra lại.
+ */
+export function flexDateWarning(fd: FlexDate, opts?: CalendarOptions): string | null {
+  if (fd.cal !== 'lunar' || fd.y === undefined || fd.m === undefined) return null;
+  if (fd.y < MIN_YEAR || fd.y > MAX_YEAR) return null;
+  const year = `năm ${canChiOfYear(fd.y)} (${fd.y})`;
+  if (fd.leap && leapMonthOf(fd.y, opts) !== fd.m) return `Theo lịch, ${year} không có tháng ${fd.m} nhuận`;
+  if (fd.d === undefined) return null;
+  const days = lunarMonthDays(fd.y, fd.m, fd.leap ?? false, opts);
+  if (days !== null && fd.d > days) {
+    return `Theo lịch, tháng ${fd.m}${fd.leap ? ' nhuận' : ''} âm lịch ${year} chỉ có ${days} ngày`;
+  }
+  return null;
 }

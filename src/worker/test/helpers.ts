@@ -1,9 +1,12 @@
 import { env } from 'cloudflare:workers';
 import { expect } from 'vitest';
-import type { MutationResult, PersonCreate } from '../../shared/api';
+import type { MutationResult, PersonCreate, TreeData } from '../../shared/api';
+import { applyTreeChanges } from '../../shared/tree-changes';
 import type { Person, Union, UnionChild } from '../../shared/types';
 import { createApp } from '../app';
 import type { AuthProvider } from '../auth';
+import { createDb } from '../db/client';
+import { loadTree } from '../services/tree';
 
 /** Admin gốc (ADMIN_EMAIL trong vitest.config.ts) và người xem được mời sẵn (test/setup.ts). */
 export const ADMIN_EMAIL = 'admin@example.com';
@@ -34,7 +37,26 @@ export interface RequestOptions {
   headers?: Record<string, string>;
 }
 
-export function call(method: string, path: string, opts: RequestOptions = {}) {
+/** Các đường dẫn ghi dữ liệu gia phả: kết quả phải kèm `changes` đúng. */
+const TREE_WRITE = /^\/(persons|unions|relatives|settings)(\/|$)/;
+
+/** Sắp xếp để so sánh hai bản dữ liệu không phụ thuộc thứ tự dòng. */
+function sorted(tree: TreeData): TreeData {
+  const by = <T>(key: (x: T) => string) => (a: T, b: T) => key(a).localeCompare(key(b));
+  return {
+    ...tree,
+    persons: [...tree.persons].sort(by((p) => p.id)),
+    unions: [...tree.unions].sort(by((u) => u.id)),
+    children: [...tree.children].sort(by((c) => `${c.unionId}/${c.childId}`)),
+  };
+}
+
+/**
+ * Gọi API qua app thật (đăng nhập giả lập). Với mỗi thao tác ghi dữ liệu gia phả
+ * thành công, tự kiểm tra: áp `changes` vào dữ liệu trước khi ghi phải ra đúng
+ * dữ liệu trong D1 sau khi ghi, và phiên bản tăng đúng 1.
+ */
+export async function call(method: string, path: string, opts: RequestOptions = {}): Promise<Response> {
   const headers: Record<string, string> = { ...opts.headers };
   const role = opts.role === undefined ? 'admin' : opts.role;
   const email = opts.as ?? (role === 'admin' ? ADMIN_EMAIL : role === 'viewer' ? VIEWER_EMAIL : null);
@@ -42,7 +64,18 @@ export function call(method: string, path: string, opts: RequestOptions = {}) {
   let body: string | undefined = opts.rawBody;
   if (opts.body !== undefined) body = JSON.stringify(opts.body);
   if (body !== undefined) headers['content-type'] = 'application/json';
-  return app.request(`/api${path}`, { method, headers, body }, env);
+
+  const checkChanges = method !== 'GET' && TREE_WRITE.test(path);
+  const db = createDb(env.DB);
+  const before = checkChanges ? await loadTree(db) : null;
+  const res = await app.request(`/api${path}`, { method, headers, body }, env);
+  if (before && res.ok) {
+    const result = await res.clone().json<MutationResult<unknown>>();
+    expect(result.version, `${method} ${path}: phiên bản`).toBe(before.version + 1);
+    const applied = applyTreeChanges(before, result.version, result.changes);
+    expect(sorted(applied), `${method} ${path}: changes không khớp dữ liệu`).toEqual(sorted(await loadTree(db)));
+  }
+  return res;
 }
 
 /** Gọi API và kiểm tra mã trạng thái, trả về JSON. */

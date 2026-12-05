@@ -2,6 +2,7 @@ import { describe, expect, it } from 'vitest';
 import {
   approxSolarYear,
   flexDateSchema,
+  flexDateWarning,
   flexSortKey,
   flexToLunar,
   flexToSolar,
@@ -105,5 +106,29 @@ describe('hiển thị', () => {
       'ngày 1 tháng 1 âm lịch năm Giáp Thìn (2024) (10/2/2024 dương lịch)',
     );
     expect(formatFlexDateWithEquivalent({ cal: 'lunar', m: 1, d: 1 })).toBe('ngày 1 tháng 1 âm lịch');
+  });
+});
+
+describe('flexDateWarning', () => {
+  it('ngày 30 của tháng thiếu', () => {
+    // Tháng 7 năm Ất Dậu 1945 chỉ có 29 ngày
+    expect(flexDateWarning({ cal: 'lunar', y: 1945, m: 7, d: 30 })).toBe(
+      'Theo lịch, tháng 7 âm lịch năm Ất Dậu (1945) chỉ có 29 ngày',
+    );
+    expect(flexDateWarning({ cal: 'lunar', y: 1945, m: 7, d: 29 })).toBeNull();
+  });
+
+  it('tháng nhuận không có trong năm', () => {
+    // 2023 nhuận tháng 2
+    expect(flexDateWarning({ cal: 'lunar', y: 2023, m: 2, d: 1, leap: true })).toBeNull();
+    expect(flexDateWarning({ cal: 'lunar', y: 2023, m: 3, leap: true })).toBe(
+      'Theo lịch, năm Quý Mão (2023) không có tháng 3 nhuận',
+    );
+  });
+
+  it('không cảnh báo khi thiếu năm, dương lịch hoặc ngoài khoảng hỗ trợ', () => {
+    expect(flexDateWarning({ cal: 'lunar', m: 7, d: 30 })).toBeNull();
+    expect(flexDateWarning({ cal: 'solar', y: 1945, m: 7, d: 30 })).toBeNull();
+    expect(flexDateWarning({ cal: 'lunar', y: 1700, m: 7, d: 30 })).toBeNull();
   });
 });

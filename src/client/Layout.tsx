@@ -49,7 +49,7 @@ export function Layout() {
 }
 
 const navClass = ({ isActive }: { isActive: boolean }) =>
-  `rounded-md px-3 py-1.5 ${isActive ? 'bg-brand-900/60 text-white' : 'text-amber-100 hover:bg-brand-900/40'}`;
+  `shrink-0 rounded-md px-3 py-1.5 ${isActive ? 'bg-brand-900/60 text-white' : 'text-amber-100 hover:bg-brand-900/40'}`;
 
 function Header({ user }: { user: CurrentUser }) {
   const queryClient = useQueryClient();
@@ -72,14 +72,22 @@ function Header({ user }: { user: CurrentUser }) {
           <img src="/favicon.svg" alt="" className="size-8" />
           Gia phả
         </Link>
-        <nav className="flex gap-1 text-sm">
+        <nav className="order-last -mx-1 flex w-full gap-1 overflow-x-auto text-sm sm:order-none sm:w-auto">
           <NavLink to="/" end className={navClass}>
             Trang chủ
           </NavLink>
+          <NavLink to="/nguoi" className={navClass}>
+            Danh sách
+          </NavLink>
           {user.role === 'admin' && (
-            <NavLink to="/nguoi-dung" className={navClass}>
-              Người dùng
-            </NavLink>
+            <>
+              <NavLink to="/cai-dat" className={navClass}>
+                Cài đặt
+              </NavLink>
+              <NavLink to="/nguoi-dung" className={navClass}>
+                Người dùng
+              </NavLink>
+            </>
           )}
         </nav>
         <div className="ml-auto flex items-center gap-3 text-sm">
