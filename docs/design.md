@@ -17,11 +17,12 @@
 | Ai được xem | Phải đăng nhập, chỉ email được admin mời |
 | Ai được sửa | Một admin (thiết kế sẵn để sau thêm biên tập viên) |
 | Hosting | Cloudflare (Workers + D1 + R2), gói miễn phí |
+| Tên miền | Chưa có: dùng địa chỉ miễn phí `*.workers.dev` |
 | Dữ liệu ban đầu | Chưa có, nhập tay từ đầu |
 
 ### Bản đầu (MVP)
 
-1. Đăng nhập; admin mời người xem bằng email.
+1. Đăng nhập bằng Google; admin mời người xem bằng địa chỉ Gmail.
 2. Thêm, sửa, xóa người. Một người có nhiều vợ/chồng, có thứ tự (vợ cả, vợ hai…). Con gắn vào đúng cặp vợ chồng. Có con nuôi, con riêng.
 3. Ngày tháng nhập linh hoạt: âm hoặc dương lịch, được phép thiếu ngày/tháng/năm, ghi được "khoảng".
 4. Phả đồ tương tác với hai cách xem (theo dòng họ, quanh một người) và tìm kiếm.
@@ -42,7 +43,7 @@ Trình duyệt: React SPA + Service Worker
   ▼
 Cloudflare Worker (Hono)
   ├── /api/*            API dữ liệu, bắt buộc đăng nhập
-  ├── /api/auth/*       Better Auth (Google, mã OTP qua email)
+  ├── /api/auth/*       Better Auth (đăng nhập Google)
   ├── /cal/<token>.ics  lịch ngày giỗ, xác thực bằng token
   ├── D1 (SQLite)       dữ liệu gia phả, tài khoản, nhật ký thay đổi
   ├── R2                bản sao lưu hằng tuần (sau này: ảnh)
@@ -60,9 +61,9 @@ Cloudflare Worker (Hono)
 | Phả đồ | d3-flextree + d3-zoom, vẽ bằng SVG | Tự làm layout để xử lý nhiều vợ/chồng và thu gọn theo chi |
 | API | Hono trên Cloudflare Workers | |
 | Database | D1 + Drizzle ORM, migration bằng SQL | |
-| Đăng nhập | Better Auth (Google OAuth + email OTP) | Chạy được trên Workers + D1 |
+| Đăng nhập | Better Auth (Google OAuth) | Chạy được trên Workers + D1. Mã OTP qua email để sau, khi có tên miền |
 | Kiểm tra dữ liệu | zod, dùng chung cho client và server | |
-| Test | Vitest, @cloudflare/vitest-pool-workers, Playwright | |
+| Test | Vitest, @cloudflare/vitest-plugin, Playwright | |
 | Dev và deploy | @cloudflare/vite-plugin, wrangler | Một project chạy cả SPA lẫn Worker |
 
 ### Hạn mức gói miễn phí
@@ -184,9 +185,11 @@ audit_log       (id, at, user_id, entity, entity_id, action, before_json, after_
 
 ### 5.1 Quy đổi âm – dương
 
-- Tự cài thuật toán âm lịch Việt Nam của Hồ Ngọc Đức bằng TypeScript, múi giờ **UTC+7**, đặt trong `src/shared/lunar/`. Cả client và Worker (lịch iCal) dùng chung.
-- **Không** dùng thư viện âm lịch Trung Quốc (UTC+8): có những năm lệch ngày so với lịch Việt Nam, ví dụ Tết 1985 lệch một tháng, Tết 2007 lệch một ngày.
-- Kiểm thử bằng bảng đối chiếu ngày Tết nhiều năm, gồm cả các năm lệch nói trên.
+- Tự cài thuật toán âm lịch Việt Nam của Hồ Ngọc Đức bằng TypeScript, đặt trong `src/shared/lunar/`. Cả client và Worker (lịch iCal) dùng chung. Phần thiên văn giữ đúng như bản gốc `amlich-aa98.js` để kết quả khớp với các lịch Việt Nam phổ biến.
+- **Không** dùng thư viện âm lịch Trung Quốc (UTC+8) cho ngày từ 1968 trở đi: có những năm lệch ngày so với lịch Việt Nam, ví dụ Tết 1985 lệch một tháng, Tết 2007 lệch một ngày.
+- **Mốc lịch sử 1968:** theo quyết định ngày 8/8/1967 của Chính phủ VNDCCH, âm lịch tính theo múi giờ 7 từ năm 1968. Trước đó âm lịch ở Việt Nam theo lịch Trung Quốc, nên app tính ngày trước 1968 theo múi giờ 8. Đây là lý do Tết Mậu Thân miền Bắc ăn ngày 29/1/1968, miền Nam ngày 30/1/1968. Miền Nam dùng lịch cũ đến 1975, nên mốc này để trong cài đặt (mặc định 1968, dòng họ ở miền Nam có thể chọn 1976). Điều này quan trọng khi đổi ngày mất dương lịch của các cụ mất trước 1968 ra ngày giỗ âm lịch.
+- Khoảng năm quy đổi: 1800–2199. Trước 1800 lịch dùng ở Việt Nam khác cách tính hiện đại, nên app chỉ hiện ngày như đã ghi, không quy đổi.
+- Kiểm thử: bảng ngày Tết và tháng nhuận 1900–2100 sinh từ bản gốc của Hồ Ngọc Đức, quy đổi hai chiều cho từng ngày 1900–2100, các ngày lễ đã biết.
 
 ### 5.2 Quy tắc ngày giỗ
 
@@ -208,8 +211,8 @@ audit_log       (id, at, user_id, entity, entity_id, action, before_json, after_
 
 ## 6. Đăng nhập và phân quyền
 
-- Better Auth với đăng nhập Google và mã OTP gửi qua email (gửi bằng Resend; cần tên miền đã xác minh, xem mục 13).
-- Chỉ email có trong bảng `invites` mới đăng nhập được; chặn ngay trong hook của Better Auth.
+- Better Auth với đăng nhập Google. Chưa có tên miền riêng nên chưa gửi được mã OTP qua email; khi có tên miền sẽ thêm (gửi bằng Resend).
+- Chỉ email có trong bảng `invites` mới đăng nhập được; chặn ngay trong hook của Better Auth. Người xem cần tài khoản Google (Gmail).
 - Hai vai trò: `admin` và `viewer`. Sau này thêm `editor` phụ trách từng chi.
 - Mọi đường dẫn `/api/*` đều bắt buộc đăng nhập; các thao tác ghi kiểm tra quyền admin. Cookie HttpOnly, SameSite=Lax.
 - Admin đầu tiên được khai báo qua biến môi trường `ADMIN_EMAIL`.
@@ -285,6 +288,6 @@ giapha/
 
 ## 13. Rủi ro và câu hỏi còn mở
 
-- **Tên miền:** dùng địa chỉ miễn phí `*.workers.dev` hay tên miền riêng? Gửi mã OTP qua email cần tên miền đã xác minh. Nếu không có tên miền riêng, bản đầu chỉ cho đăng nhập bằng Google.
+- **Người lớn tuổi không có tài khoản Google:** bản đầu chưa đăng nhập bằng email được. Nếu cần, mua tên miền (khoảng 10 USD/năm) để bật mã OTP qua email.
 - **Hiệu năng phả đồ** trên điện thoại cấu hình yếu: cần thử sớm với dữ liệu giả.
 - **Đổi thủy tổ** sẽ làm thay đổi số đời của mọi người; cần cảnh báo admin trước khi đổi.
