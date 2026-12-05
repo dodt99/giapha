@@ -1,0 +1,290 @@
+# Thiết kế App Gia Phả
+
+- Ngày: 2026-12-05
+- Trạng thái: đã chốt hướng, chưa triển khai
+
+## 1. Mục tiêu và phạm vi
+
+Ứng dụng web (cài được như app trên điện thoại, tức PWA) để ghi chép và xem gia phả của **một dòng họ**, quy mô từ vài trăm đến vài nghìn người.
+
+### Các quyết định đã chốt
+
+| Vấn đề | Lựa chọn |
+|---|---|
+| Ai dùng | Một dòng họ |
+| Nền tảng | Web responsive + PWA |
+| Phạm vi ghi chép | Cả nội và ngoại; phả đồ có thêm chế độ chỉ xem dòng nam |
+| Ai được xem | Phải đăng nhập, chỉ email được admin mời |
+| Ai được sửa | Một admin (thiết kế sẵn để sau thêm biên tập viên) |
+| Hosting | Cloudflare (Workers + D1 + R2), gói miễn phí |
+| Dữ liệu ban đầu | Chưa có, nhập tay từ đầu |
+
+### Bản đầu (MVP)
+
+1. Đăng nhập; admin mời người xem bằng email.
+2. Thêm, sửa, xóa người. Một người có nhiều vợ/chồng, có thứ tự (vợ cả, vợ hai…). Con gắn vào đúng cặp vợ chồng. Có con nuôi, con riêng.
+3. Ngày tháng nhập linh hoạt: âm hoặc dương lịch, được phép thiếu ngày/tháng/năm, ghi được "khoảng".
+4. Phả đồ tương tác với hai cách xem (theo dòng họ, quanh một người) và tìm kiếm.
+5. Trang hồ sơ: thông tin cá nhân, cha mẹ, vợ/chồng, con, đời thứ mấy.
+6. Ngày giỗ âm lịch: danh sách giỗ sắp tới và link lịch iCal để thêm vào ứng dụng lịch trên điện thoại.
+7. PWA: cài lên màn hình chính, xem được khi mất mạng.
+8. Sao lưu tự động và xuất dữ liệu ra file.
+
+### Sau MVP
+
+Ảnh và tư liệu; tính cách xưng hô (A gọi B là gì); nhập/xuất GEDCOM và Excel; in phả đồ khổ lớn hoặc PDF; thông báo đẩy (push); biên tập viên phụ trách từng chi kèm quy trình duyệt; bản đồ mộ phần.
+
+## 2. Kiến trúc
+
+```
+Trình duyệt: React SPA + Service Worker
+  │  tải toàn bộ cây một lần, tính toán ngay trên máy, lưu lại để xem offline (IndexedDB)
+  ▼
+Cloudflare Worker (Hono)
+  ├── /api/*            API dữ liệu, bắt buộc đăng nhập
+  ├── /api/auth/*       Better Auth (Google, mã OTP qua email)
+  ├── /cal/<token>.ics  lịch ngày giỗ, xác thực bằng token
+  ├── D1 (SQLite)       dữ liệu gia phả, tài khoản, nhật ký thay đổi
+  ├── R2                bản sao lưu hằng tuần (sau này: ảnh)
+  └── Cron Trigger      sao lưu D1 → R2 mỗi tuần
+```
+
+**Nguyên tắc chính:** dữ liệu một dòng họ vài nghìn người chỉ khoảng vài trăm KB. Vì vậy client tải toàn bộ về một lần, rồi tự dựng phả đồ, tính đời, tính ngày giỗ và tìm kiếm ngay trên máy. Server chỉ còn lo lưu trữ, phân quyền và ghi nhật ký. App cũng xem được khi mất mạng (về quê, ở nhà thờ họ sóng yếu).
+
+### Công nghệ
+
+| Phần | Chọn | Ghi chú |
+|---|---|---|
+| Frontend | React + TypeScript + Vite, React Router, TanStack Query, Tailwind CSS | SPA, giao diện tiếng Việt |
+| PWA | vite-plugin-pwa (Workbox) | |
+| Phả đồ | d3-flextree + d3-zoom, vẽ bằng SVG | Tự làm layout để xử lý nhiều vợ/chồng và thu gọn theo chi |
+| API | Hono trên Cloudflare Workers | |
+| Database | D1 + Drizzle ORM, migration bằng SQL | |
+| Đăng nhập | Better Auth (Google OAuth + email OTP) | Chạy được trên Workers + D1 |
+| Kiểm tra dữ liệu | zod, dùng chung cho client và server | |
+| Test | Vitest, @cloudflare/vitest-pool-workers, Playwright | |
+| Dev và deploy | @cloudflare/vite-plugin, wrangler | Một project chạy cả SPA lẫn Worker |
+
+### Hạn mức gói miễn phí
+
+Số liệu theo bảng giá hiện tại của Cloudflare; cần kiểm tra lại khi triển khai.
+
+| Tài nguyên | Hạn mức free | Ước tính sử dụng |
+|---|---|---|
+| Workers requests | 100.000/ngày | vài trăm/ngày |
+| D1 rows read | 5 triệu/ngày | ~7.500 dòng mỗi lần tải toàn bộ cây; chỉ ~1 dòng khi dữ liệu không đổi (nhờ ETag) |
+| D1 rows written | 100.000/ngày | rất ít, chỉ admin ghi |
+| D1 storage | 5 GB | dưới 10 MB |
+| R2 storage | 10 GB | vài trăm KB mỗi bản sao lưu |
+
+## 3. Mô hình dữ liệu
+
+### 3.1 Ngày tháng linh hoạt (FlexDate)
+
+```ts
+type FlexDate = {
+  cal: 'solar' | 'lunar';                        // dương lịch / âm lịch
+  y?: number; m?: number; d?: number;             // phần nào không biết thì bỏ trống
+  leap?: boolean;                                 // tháng nhuận (chỉ với âm lịch)
+  qual?: 'exact' | 'about' | 'before' | 'after';  // chính xác / khoảng / trước / sau
+};
+```
+
+- Lưu đúng như người nhập. Khi đủ ngày/tháng/năm thì tự quy đổi sang lịch còn lại để hiển thị.
+- Năm hiển thị kèm Can Chi (ví dụ: 1945 Ất Dậu).
+- Ví dụ hay gặp: "mất 12/3 âm lịch, không rõ năm" → `{cal:'lunar', m:3, d:12}`; "sinh khoảng 1850" → `{cal:'solar', y:1850, qual:'about'}`.
+
+### 3.2 Bảng dữ liệu gia phả
+
+Dữ liệu xoay quanh **cặp hôn nhân** (giống chuẩn GEDCOM), không lưu cha_id/mẹ_id trên từng người. Nhờ vậy biết rõ con nào của vợ cả, con nào của vợ hai, và ghi được cả nội lẫn ngoại.
+
+```sql
+persons (
+  id            TEXT PRIMARY KEY,
+  full_name     TEXT NOT NULL,   -- Họ tên đầy đủ
+  common_name   TEXT,            -- Tên thường gọi: "ông Cả", "cụ Đồ"
+  other_names   TEXT,            -- Tên húy, tên tự, thụy hiệu…
+  gender        TEXT NOT NULL,   -- male | female | unknown
+  living        TEXT NOT NULL,   -- alive | deceased | unknown
+  birth         TEXT,            -- JSON FlexDate
+  death         TEXT,            -- JSON FlexDate
+  burial_place  TEXT,
+  notes         TEXT,
+  created_at    INTEGER NOT NULL,
+  updated_at    INTEGER NOT NULL
+);
+
+unions (
+  id             TEXT PRIMARY KEY,
+  partner1_id    TEXT NOT NULL REFERENCES persons(id),
+  partner2_id    TEXT REFERENCES persons(id),  -- NULL nếu không rõ (ví dụ chỉ biết cha)
+  partner1_rank  INTEGER,   -- cuộc hôn nhân thứ mấy của partner1 (1 = vợ/chồng cả)
+  partner2_rank  INTEGER,   -- cuộc hôn nhân thứ mấy của partner2
+  status         TEXT,      -- married | divorced | widowed | unknown
+  start_date     TEXT,      -- JSON FlexDate
+  notes          TEXT
+);
+
+union_children (
+  union_id     TEXT NOT NULL REFERENCES unions(id),
+  child_id     TEXT NOT NULL REFERENCES persons(id),
+  kind         TEXT NOT NULL,   -- biological | adopted | step
+  birth_order  INTEGER,         -- con thứ mấy
+  PRIMARY KEY (union_id, child_id)
+);
+```
+
+**Ràng buộc kiểm tra khi lưu:**
+- Mỗi người có tối đa một cặp cha mẹ ruột (`kind = biological`), có thể thêm cặp cha mẹ nuôi.
+- Không được tạo vòng lặp (một người không thể là tổ tiên của chính mình).
+- Xóa một người sẽ xóa luôn các liên kết của người đó, sau khi admin xác nhận. Thao tác được ghi nhật ký để khôi phục khi cần.
+
+### 3.3 Bảng hệ thống
+
+```sql
+settings        (key TEXT PRIMARY KEY, value TEXT)  -- tên dòng họ, root_person_id, quy tắc giỗ…
+meta            (data_version INTEGER)              -- tăng sau mỗi lần ghi, dùng làm ETag
+invites         (email TEXT PRIMARY KEY, role TEXT, invited_at INTEGER, invited_by TEXT)  -- role: admin | viewer
+calendar_tokens (token TEXT PRIMARY KEY, user_id TEXT, created_at INTEGER, revoked_at INTEGER)
+audit_log       (id, at, user_id, entity, entity_id, action, before_json, after_json)
+-- và các bảng của Better Auth: user, session, account, verification
+```
+
+### 3.4 Tính đời thứ mấy
+
+- Admin chọn thủy tổ (`settings.root_person_id`), thủy tổ là đời 1.
+- Duyệt từ thủy tổ ra: con thì cộng 1 đời, cha mẹ thì trừ 1, vợ/chồng thì giữ nguyên. Nếu đến một người bằng nhiều đường, ưu tiên đường huyết thống đi xuống từ thủy tổ.
+- Người chưa nối được tới thủy tổ được đánh dấu "chưa xác định đời" và hiện trong danh sách chờ liên kết.
+
+## 4. Phả đồ
+
+### 4.1 Phả đồ dòng họ (cách xem mặc định)
+
+- Gốc là thủy tổ. Mỗi ô gồm một người trong họ và các vợ/chồng của người đó, xếp theo thứ tự, có nhãn "Vợ cả", "Vợ hai", "Chồng".
+- Các con nối từ đúng cặp hôn nhân sinh ra mình, xếp theo thứ tự con.
+- Công tắc **"Chỉ dòng nam"**: con gái vẫn hiện (kèm chồng) nhưng không mở tiếp xuống con cháu bên ngoại.
+- Thu gọn hoặc mở từng nhánh. Mặc định mở sẵn vài đời đầu; app nhớ trạng thái thu gọn.
+- Nếu một người xuất hiện ở hai chỗ (ví dụ kết hôn trong họ), chỉ vẽ đầy đủ một lần. Chỗ còn lại là ô tham chiếu, bấm vào để nhảy tới.
+- Layout dùng d3-flextree vì các ô rộng khác nhau tùy số vợ/chồng. Đường nối vuông góc kiểu phả đồ truyền thống.
+
+### 4.2 Xem quanh một người
+
+- Phía trên: tổ tiên hai bên nội ngoại, tối đa N đời.
+- Phía dưới: con cháu N đời. Anh chị em ruột xếp bên cạnh.
+
+### 4.3 Thao tác chung
+
+- Phóng to/thu nhỏ và kéo bằng chuột hoặc ngón tay.
+- Tìm theo tên, gõ không dấu vẫn ra ("nguyen van a" tìm được "Nguyễn Văn A"); app nhảy tới và làm nổi bật người đó.
+- Bấm vào ô để mở hồ sơ. Admin có thêm menu nhanh: thêm vợ/chồng, thêm con, thêm cha mẹ, sửa.
+- Màu sắc phân biệt nam, nữ và người đã mất.
+- Hiệu năng: vài nghìn ô SVG vẫn chạy ổn khi có thu gọn nhánh. Nếu chậm, chỉ vẽ các ô đang nằm trong vùng nhìn thấy.
+
+## 5. Âm lịch và ngày giỗ
+
+### 5.1 Quy đổi âm – dương
+
+- Tự cài thuật toán âm lịch Việt Nam của Hồ Ngọc Đức bằng TypeScript, múi giờ **UTC+7**, đặt trong `src/shared/lunar/`. Cả client và Worker (lịch iCal) dùng chung.
+- **Không** dùng thư viện âm lịch Trung Quốc (UTC+8): có những năm lệch ngày so với lịch Việt Nam, ví dụ Tết 1985 lệch một tháng, Tết 2007 lệch một ngày.
+- Kiểm thử bằng bảng đối chiếu ngày Tết nhiều năm, gồm cả các năm lệch nói trên.
+
+### 5.2 Quy tắc ngày giỗ
+
+Đây là quy tắc mặc định, admin chỉnh được trong cài đặt.
+
+- Ngày giỗ là ngày/tháng âm lịch của ngày mất, lặp lại hằng năm.
+- Mất vào tháng nhuận thì làm giỗ vào tháng thường cùng số.
+- Mất ngày 30 mà năm đó tháng chỉ có 29 ngày thì làm giỗ ngày 29 (ngày cuối tháng).
+- Hiện thêm ngày **tiên thường** (một ngày trước ngày giỗ).
+- Nếu chỉ nhập ngày mất dương lịch đầy đủ, app tự đổi ra âm lịch. Nếu không đủ ngày và tháng, hiện "chưa rõ ngày giỗ".
+
+### 5.3 Nhắc giỗ
+
+- Trang "Giỗ sắp tới": các ngày giỗ trong 30 hoặc 90 ngày tới, xem theo tháng, lọc được theo chi.
+- Link lịch iCal riêng cho mỗi người dùng: `/cal/<token>.ics`. Vì iCal không lặp được theo âm lịch, app liệt kê từng ngày giỗ từ năm nay đến 3 năm sau.
+  - Tiêu đề sự kiện, ví dụ: "Giỗ cụ Nguyễn Văn A (đời 3) – 12/3 âm lịch".
+  - Có lời nhắc trước 1 ngày và trước 7 ngày. Ứng dụng lịch nào bỏ qua lời nhắc trong lịch đăng ký thì người dùng tự bật thông báo cho lịch đó.
+  - Token thu hồi và tạo lại được. Lịch chỉ chứa tên và ngày giỗ của người đã mất.
+
+## 6. Đăng nhập và phân quyền
+
+- Better Auth với đăng nhập Google và mã OTP gửi qua email (gửi bằng Resend; cần tên miền đã xác minh, xem mục 13).
+- Chỉ email có trong bảng `invites` mới đăng nhập được; chặn ngay trong hook của Better Auth.
+- Hai vai trò: `admin` và `viewer`. Sau này thêm `editor` phụ trách từng chi.
+- Mọi đường dẫn `/api/*` đều bắt buộc đăng nhập; các thao tác ghi kiểm tra quyền admin. Cookie HttpOnly, SameSite=Lax.
+- Admin đầu tiên được khai báo qua biến môi trường `ADMIN_EMAIL`.
+
+## 7. API (phác thảo)
+
+```
+GET    /api/tree                          toàn bộ persons, unions, union_children, settings (ETag = data_version)
+POST   /api/persons                       admin
+PATCH  /api/persons/:id                   admin
+DELETE /api/persons/:id                   admin
+POST   /api/unions                        admin: tạo hôn nhân
+PATCH  /api/unions/:id                    admin
+DELETE /api/unions/:id                    admin
+POST   /api/unions/:id/children           admin: gắn con vào cặp
+DELETE /api/unions/:id/children/:childId  admin
+PATCH  /api/settings                      admin
+GET    /api/invites                       admin (và POST, DELETE)
+GET    /api/audit                         admin
+GET    /api/export.json                   admin
+POST   /api/me/calendar-token             tạo hoặc đổi link lịch của mình
+GET    /cal/:token.ics                    không cần đăng nhập, xác thực bằng token
+```
+
+Mỗi thao tác ghi chạy trong một D1 batch (transaction), gồm: thay đổi dữ liệu, ghi `audit_log` và tăng `data_version`.
+
+## 8. PWA và xem offline
+
+- Có manifest và icon để cài lên màn hình chính.
+- Service worker lưu sẵn phần khung của app. Dữ liệu cây lưu trong IndexedDB, kèm `data_version`.
+- Khi mở app: hiện ngay bản đã lưu, đồng thời gọi `/api/tree` với `If-None-Match`. Nếu server trả 304 (không có gì mới) thì giữ nguyên.
+- Khi offline: xem được mọi thứ, các nút sửa bị khóa, có dòng báo "Đang xem bản lưu lúc …".
+
+## 9. Sao lưu
+
+- Cron Trigger chạy mỗi tuần: xuất toàn bộ dữ liệu ra JSON, lưu vào R2 (giữ 52 bản gần nhất).
+- D1 Time Travel cho phép khôi phục về một thời điểm trước đó (gói free giữ khoảng 7 ngày).
+- Admin tải file JSON về bất kỳ lúc nào. Định dạng JSON được mô tả rõ để chuyển sang app khác được; sau MVP có thêm GEDCOM.
+
+## 10. Cấu trúc thư mục
+
+```
+giapha/
+├── src/
+│   ├── client/      React SPA (pages/, components/, tree/)
+│   ├── worker/      Hono API, auth, cron sao lưu, lịch iCal
+│   └── shared/      types, zod schemas, FlexDate, lunar/, gio.ts, generation.ts
+├── migrations/      D1 SQL migrations
+├── tests/e2e/       Playwright
+├── docs/design.md
+├── wrangler.jsonc
+└── vite.config.ts
+```
+
+## 11. Kiểm thử
+
+- Unit (Vitest): âm lịch, quy tắc giỗ, FlexDate, tính đời, layout phả đồ, tìm kiếm không dấu.
+- API (vitest-pool-workers với D1 chạy cục bộ): phân quyền, ràng buộc dữ liệu, nhật ký, ETag.
+- E2E (Playwright): giả lập đăng nhập, nhập một gia đình 3 đời có 2 vợ, xem phả đồ, xem ngày giỗ.
+- Dữ liệu giả 5.000 người để thử hiệu năng phả đồ trên điện thoại.
+
+## 12. Lộ trình triển khai
+
+1. **Khởi tạo project:** Vite + React + Hono Worker + D1 + Drizzle + Tailwind; cấu hình lint và test.
+2. **Thư viện dùng chung:** FlexDate, âm lịch, quy tắc giỗ, tính đời, tìm không dấu; viết test đầy đủ.
+3. **Database và API:** migration, CRUD, `/api/tree` có ETag, nhật ký thay đổi, ràng buộc dữ liệu.
+4. **Đăng nhập:** Better Auth, mời bằng email, vai trò, middleware kiểm tra quyền.
+5. **Giao diện nhập liệu:** form người, thêm vợ/chồng, con, cha mẹ; trang hồ sơ.
+6. **Phả đồ:** cách xem theo dòng họ (có công tắc dòng nam, thu gọn nhánh, tìm kiếm), rồi cách xem quanh một người.
+7. **Ngày giỗ:** trang giỗ sắp tới, link lịch iCal.
+8. **PWA và sao lưu:** xem offline, cron sao lưu ra R2, xuất JSON.
+9. **Triển khai:** hướng dẫn deploy lên Cloudflare, tạo admin đầu tiên.
+
+## 13. Rủi ro và câu hỏi còn mở
+
+- **Tên miền:** dùng địa chỉ miễn phí `*.workers.dev` hay tên miền riêng? Gửi mã OTP qua email cần tên miền đã xác minh. Nếu không có tên miền riêng, bản đầu chỉ cho đăng nhập bằng Google.
+- **Hiệu năng phả đồ** trên điện thoại cấu hình yếu: cần thử sớm với dữ liệu giả.
+- **Đổi thủy tổ** sẽ làm thay đổi số đời của mọi người; cần cảnh báo admin trước khi đổi.
