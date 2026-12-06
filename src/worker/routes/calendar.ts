@@ -1,0 +1,89 @@
+import { Hono, type Context } from 'hono';
+import type { CalendarLinkResponse } from '../../shared/api';
+import { buildTreeIndex } from '../../shared/tree-index';
+import { roleForEmail, type AppEnv } from '../auth';
+import { createDb } from '../db/client';
+import { currentVersion } from '../services/commit';
+import { formatIsoDate } from '../../shared/lunar';
+import {
+  calendarWindow,
+  deleteCalendarLink,
+  getCalendarLink,
+  gioCalendar,
+  loadCalendarTree,
+  renewCalendarLink,
+  TOKEN_PATTERN,
+  useCalendarToken,
+  vietnamToday,
+} from '../services/calendar';
+import { matchesEtag } from './util';
+
+/** Link lịch của chính người đang đăng nhập (người xem cũng có). Gắn ở /api/me/calendar-token. */
+export const calendarLinkRoutes = new Hono<AppEnv>();
+
+calendarLinkRoutes.use(async (c, next) => {
+  c.header('Cache-Control', 'private, no-store');
+  await next();
+});
+
+calendarLinkRoutes.get('/', async (c) => {
+  return c.json({ calendar: await getCalendarLink(c.var.db, c.var.user.email) } satisfies CalendarLinkResponse);
+});
+
+/** Tạo link, hoặc đổi link mới (link cũ ngừng hoạt động). */
+calendarLinkRoutes.post('/', async (c) => {
+  return c.json({ calendar: await renewCalendarLink(c.var.db, c.var.user.email) } satisfies CalendarLinkResponse);
+});
+
+/** Tắt link lịch. */
+calendarLinkRoutes.delete('/', async (c) => {
+  await deleteCalendarLink(c.var.db, c.var.user.email);
+  return c.json({ calendar: null } satisfies CalendarLinkResponse);
+});
+
+/** Đổi định dạng nội dung lịch thì tăng số này để ứng dụng lịch tải lại. */
+const FEED_FORMAT = 1;
+
+const notFound = (c: Context<AppEnv>) =>
+  c.text('Không tìm thấy lịch. Link có thể đã được đổi hoặc tắt.', 404, { 'Cache-Control': 'no-store' });
+
+/**
+ * GET /cal/<token>.ics[?chi=<id>]: không cần đăng nhập, xác thực bằng token. Chủ
+ * token phải vẫn còn được mời. `chi` chỉ lấy ngày giỗ trong chi của một người.
+ * Trả 304 nếu dữ liệu và khoảng thời gian của lịch chưa đổi.
+ */
+export async function calendarFeed(c: Context<AppEnv>) {
+  const match = /^(.+)\.ics$/.exec(c.req.param('file') ?? '');
+  const token = match?.[1];
+  if (!token || !TOKEN_PATTERN.test(token)) return notFound(c);
+
+  const db = createDb(c.env.DB);
+  const now = new Date();
+  const email = await useCalendarToken(db, token, now.getTime());
+  if (!email || !(await roleForEmail(db, c.env.ADMIN_EMAIL, email))) return notFound(c);
+
+  const chi = c.req.query('chi') ?? '';
+  const windowStart = formatIsoDate(calendarWindow(vietnamToday(now)).from);
+  const etagFor = (version: number) =>
+    `"gio${FEED_FORMAT}-v${version}-${windowStart}${chi ? `-${encodeURIComponent(chi)}` : ''}"`;
+  c.header('Cache-Control', 'private, no-cache');
+  const ifNoneMatch = c.req.header('If-None-Match');
+  if (ifNoneMatch) {
+    const etag = etagFor(await currentVersion(db));
+    if (matchesEtag(ifNoneMatch, etag)) {
+      c.header('ETag', etag);
+      return c.body(null, 304);
+    }
+  }
+
+  const tree = await loadCalendarTree(db);
+  const ics = gioCalendar(buildTreeIndex(tree), {
+    origin: new URL(c.req.url).origin,
+    now,
+    branchHeadId: chi || undefined,
+  });
+  c.header('ETag', etagFor(tree.version));
+  c.header('Content-Type', 'text/calendar; charset=utf-8');
+  c.header('Content-Disposition', 'inline; filename="ngay-gio.ics"');
+  return c.body(ics);
+}

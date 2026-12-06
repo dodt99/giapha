@@ -75,16 +75,17 @@ export function gioDateInLunarYear(
   anchor: GioAnchor,
   lunarYear: number,
   rules: GioRules = DEFAULT_GIO_RULES,
+  opts?: CalendarOptions,
 ): SolarDate | null {
   const useLeap =
-    anchor.leap && rules.leapMonth === 'leap-if-exists' && leapMonthOf(lunarYear) === anchor.m;
-  const days = lunarMonthDays(lunarYear, anchor.m, useLeap);
+    anchor.leap && rules.leapMonth === 'leap-if-exists' && leapMonthOf(lunarYear, opts) === anchor.m;
+  const days = lunarMonthDays(lunarYear, anchor.m, useLeap, opts);
   if (days === null) return null;
   if (anchor.d <= days) {
-    return lunarToSolar({ y: lunarYear, m: anchor.m, d: anchor.d, leap: useLeap });
+    return lunarToSolar({ y: lunarYear, m: anchor.m, d: anchor.d, leap: useLeap }, opts);
   }
   // Ngày 30 nhưng tháng năm nay chỉ có 29 ngày.
-  const lastDay = lunarToSolar({ y: lunarYear, m: anchor.m, d: days, leap: useLeap });
+  const lastDay = lunarToSolar({ y: lunarYear, m: anchor.m, d: days, leap: useLeap }, opts);
   if (!lastDay) return null;
   return rules.missingDay30 === 'next-day' ? addDays(lastDay, 1) : lastDay;
 }
@@ -104,13 +105,14 @@ export function gioOccurrencesBetween(
   from: SolarDate,
   to: SolarDate,
   rules: GioRules = DEFAULT_GIO_RULES,
+  opts?: CalendarOptions,
 ): GioOccurrence[] {
-  const firstYear = (solarToLunar(from)?.y ?? from.y) - 1;
-  const lastYear = (solarToLunar(to)?.y ?? to.y) + 1;
+  const firstYear = (solarToLunar(from, opts)?.y ?? from.y) - 1;
+  const lastYear = (solarToLunar(to, opts)?.y ?? to.y) + 1;
   const result: GioOccurrence[] = [];
   for (let ly = firstYear; ly <= lastYear; ly++) {
     if (anchor.deathYear !== undefined && ly <= anchor.deathYear) continue;
-    const date = gioDateInLunarYear(anchor, ly, rules);
+    const date = gioDateInLunarYear(anchor, ly, rules, opts);
     if (date && compareSolar(date, from) >= 0 && compareSolar(date, to) <= 0) {
       result.push(occurrence(anchor, ly, date));
     }
@@ -123,9 +125,10 @@ export function nextGio(
   anchor: GioAnchor,
   from: SolarDate,
   rules: GioRules = DEFAULT_GIO_RULES,
+  opts?: CalendarOptions,
 ): GioOccurrence | null {
   // Một năm âm lịch dài tối đa 385 ngày nên khoảng 400 ngày luôn chứa ít nhất một lần giỗ.
-  return gioOccurrencesBetween(anchor, from, addDays(from, 400), rules)[0] ?? null;
+  return gioOccurrencesBetween(anchor, from, addDays(from, 400), rules, opts)[0] ?? null;
 }
 
 export interface UpcomingGio<P> extends GioOccurrence {
@@ -136,22 +139,24 @@ export interface UpcomingGio<P> extends GioOccurrence {
 
 /**
  * Danh sách giỗ trong `days` ngày tới (tính cả hôm nay), sắp theo ngày.
- * Người chưa đủ thông tin ngày mất bị bỏ qua.
+ * Người chưa đủ thông tin ngày mất bị bỏ qua. `opts` (mốc đổi múi giờ âm lịch
+ * trong cài đặt) cần cho người mất trước mốc mà ngày mất ghi dương lịch.
  */
 export function upcomingGios<P extends { death?: FlexDate | null }>(
   persons: readonly P[],
   today: SolarDate,
   days: number,
   rules: GioRules = DEFAULT_GIO_RULES,
+  opts?: CalendarOptions,
 ): UpcomingGio<P>[] {
   if (days < 1) return [];
   const end = addDays(today, days - 1);
   const todayJd = solarToJd(today);
   const result: UpcomingGio<P>[] = [];
   for (const person of persons) {
-    const anchor = gioAnchorOf(person.death);
+    const anchor = gioAnchorOf(person.death, opts);
     if (!anchor) continue;
-    for (const occ of gioOccurrencesBetween(anchor, today, end, rules)) {
+    for (const occ of gioOccurrencesBetween(anchor, today, end, rules, opts)) {
       result.push({ ...occ, person, daysUntil: solarToJd(occ.date) - todayJd });
     }
   }

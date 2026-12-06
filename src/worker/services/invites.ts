@@ -2,7 +2,7 @@ import { asc, eq } from 'drizzle-orm';
 import type { Invite, InviteList, Role } from '../../shared/api';
 import { normalizeEmail } from '../auth/roles';
 import type { Db } from '../db/client';
-import { invites } from '../db/schema';
+import { calendarTokens, invites } from '../db/schema';
 import { badRequest, conflict, notFound } from '../errors';
 import { commitWithoutVersion } from './commit';
 
@@ -84,7 +84,8 @@ export async function deleteInvite(
   await commitWithoutVersion(
     db,
     actor,
-    [db.delete(invites).where(eq(invites.email, email))],
+    // Link lịch ngày giỗ của người đó cũng bị xóa.
+    [db.delete(invites).where(eq(invites.email, email)), db.delete(calendarTokens).where(eq(calendarTokens.email, email))],
     [{ entity: 'invite', entityId: email, action: 'delete', before }],
   );
   return { email };

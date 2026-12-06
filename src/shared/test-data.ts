@@ -1,7 +1,7 @@
-/** Dữ liệu mẫu cho test phả đồ (chỉ dùng trong test). */
-import { DEFAULT_SETTINGS, type TreeData } from '../../shared/api';
-import { buildTreeIndex, type TreeIndex } from '../../shared/tree-index';
-import type { ChildKind, Gender, Person, Union, UnionChild } from '../../shared/types';
+/** Dữ liệu mẫu cho test (phả đồ, ngày giỗ…) (chỉ dùng trong test). */
+import { DEFAULT_SETTINGS, type TreeData } from './api';
+import { buildTreeIndex, type TreeIndex } from './tree-index';
+import type { ChildKind, Gender, Person, Union, UnionChild } from './types';
 
 export function person(id: string, gender: Gender = 'male'): Person {
   return {

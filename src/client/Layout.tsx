@@ -85,6 +85,9 @@ function Header({ user }: { user: CurrentUser }) {
           <NavLink to="/pha-do" className={navClass}>
             Phả đồ
           </NavLink>
+          <NavLink to="/ngay-gio" className={navClass}>
+            Ngày giỗ
+          </NavLink>
           <NavLink to="/nguoi" className={navClass}>
             Danh sách
           </NavLink>

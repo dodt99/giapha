@@ -1,6 +1,6 @@
 import { describe, expect, it } from 'vitest';
 import { buildAroundModel, buildClanModel, childBoxes, pathTo, relativeRowLabel, type ChartBox, type ChartModel } from './model';
-import { child, makeIndex, sampleIndex, union } from './test-data';
+import { child, makeIndex, sampleIndex, union } from '../../shared/test-data';
 
 const cards = (box: ChartBox) => box.cards.map((c) => (c.label ? `${c.personId} (${c.label})` : c.personId));
 const kids = (box: ChartBox) => childBoxes(box).map((b) => (b.ref ? `→${b.cards[0]!.personId}` : b.cards[0]!.personId));

@@ -1,8 +1,14 @@
+import { useMemo, useState } from 'react';
 import { Link } from 'react-router';
+import { gioEntriesBetween } from '../../shared/gio-list';
+import { addDays } from '../../shared/lunar';
 import type { TreeIndex } from '../../shared/tree-index';
 import { useCurrentUser } from '../auth';
+import { GioDayList } from '../components/GioList';
 import { PersonLink, TreeGate } from '../components/tree';
 import { Card } from '../components/ui';
+import { todaySolar } from '../format';
+import { groupByDay } from '../gio-view';
 
 export function HomePage() {
   return <TreeGate>{(index) => <Home index={index} />}</TreeGate>;
@@ -13,6 +19,38 @@ function Stat({ label, value }: { label: string; value: number | string }) {
     <Card>
       <p className="text-sm text-stone-600">{label}</p>
       <p className="text-3xl font-semibold">{value}</p>
+    </Card>
+  );
+}
+
+const UPCOMING_DAYS = 30;
+const UPCOMING_SHOWN = 6;
+
+/** Các ngày giỗ trong 30 ngày tới (tối đa 6 lần giỗ). */
+function UpcomingGios({ index }: { index: TreeIndex }) {
+  const [today] = useState(todaySolar);
+  const entries = useMemo(() => gioEntriesBetween(index, today, addDays(today, UPCOMING_DAYS - 1)), [index, today]);
+  const more = entries.length - UPCOMING_SHOWN;
+  return (
+    <Card className="space-y-3">
+      <div className="flex flex-wrap items-baseline justify-between gap-2">
+        <h2 className="text-lg font-semibold text-brand-900">Giỗ sắp tới</h2>
+        <Link to="/ngay-gio" className="text-sm text-brand-800 underline">
+          Xem tất cả ngày giỗ
+        </Link>
+      </div>
+      {entries.length === 0 ? (
+        <p className="text-stone-600">Không có ngày giỗ nào trong {UPCOMING_DAYS} ngày tới.</p>
+      ) : (
+        <>
+          <GioDayList days={groupByDay(entries.slice(0, UPCOMING_SHOWN))} index={index} today={today} compact />
+          {more > 0 && (
+            <p className="text-sm text-stone-600">
+              Và {more} lần giỗ khác trong {UPCOMING_DAYS} ngày tới.
+            </p>
+          )}
+        </>
+      )}
     </Card>
   );
 }
@@ -54,11 +92,6 @@ function Home({ index }: { index: TreeIndex }) {
           Thủy tổ: <PersonLink person={index.root} index={index} />
         </p>
       )}
-      <div className="grid gap-4 sm:grid-cols-3">
-        <Stat label="Số người trong gia phả" value={persons.length} />
-        <Stat label="Số cặp vợ chồng" value={unions.filter((u) => u.partner2Id !== null).length} />
-        <Stat label="Số đời" value={deepest ?? '–'} />
-      </div>
       <div className="flex flex-wrap gap-3">
         {index.root && (
           <Link to="/pha-do" className={primaryLink}>
@@ -73,6 +106,12 @@ function Home({ index }: { index: TreeIndex }) {
             Thêm người
           </Link>
         )}
+      </div>
+      <UpcomingGios index={index} />
+      <div className="grid gap-4 sm:grid-cols-3">
+        <Stat label="Số người trong gia phả" value={persons.length} />
+        <Stat label="Số cặp vợ chồng" value={unions.filter((u) => u.partner2Id !== null).length} />
+        <Stat label="Số đời" value={deepest ?? '–'} />
       </div>
       {isAdmin && !index.root && (
         <p className="text-stone-700">

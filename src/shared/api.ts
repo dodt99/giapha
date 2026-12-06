@@ -224,6 +224,19 @@ export interface MeResponse {
   user: { email: string; name: string; image: string | null; role: Role | null } | null;
 }
 
+/** Link lịch ngày giỗ của người đang đăng nhập (/api/me/calendar-token). */
+export interface CalendarLink {
+  /** Phần riêng của đường dẫn /cal/<token>.ics. */
+  token: string;
+  createdAt: number;
+  /** Lần gần nhất ứng dụng lịch tải lịch; null nếu chưa lần nào. */
+  lastUsedAt: number | null;
+}
+
+export interface CalendarLinkResponse {
+  calendar: CalendarLink | null;
+}
+
 // ---------- Kết quả trả về ----------
 
 /** Toàn bộ dữ liệu gia phả (GET /api/tree). */

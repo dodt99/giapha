@@ -73,6 +73,7 @@ Số liệu theo bảng giá hiện tại của Cloudflare; cần kiểm tra l�
 | Tài nguyên | Hạn mức free | Ước tính sử dụng |
 |---|---|---|
 | Workers requests | 100.000/ngày | vài trăm/ngày |
+| Workers CPU | 10 ms mỗi lần gọi | Tải lịch iCal: ~7 ms với dòng họ 500 người (1/3 có ngày mất), ~12 ms với 1.500 người (đo trên máy dev, xem mục 11) |
 | D1 rows read | 5 triệu/ngày | ~7.500 dòng mỗi lần tải toàn bộ cây; chỉ ~1 dòng khi dữ liệu không đổi (nhờ ETag) |
 | D1 rows written | 100.000/ngày | rất ít, chỉ admin ghi |
 | D1 storage | 5 GB | dưới 10 MB |
@@ -214,11 +215,27 @@ Có hai trang: `/pha-do` (phả đồ dòng họ) và `/pha-do/:id` (phả đồ
 
 ### 5.3 Nhắc giỗ
 
-- Trang "Giỗ sắp tới": các ngày giỗ trong 30 hoặc 90 ngày tới, xem theo tháng, lọc được theo chi.
-- Link lịch iCal riêng cho mỗi người dùng: `/cal/<token>.ics`. Vì iCal không lặp được theo âm lịch, app liệt kê từng ngày giỗ từ năm nay đến 3 năm sau.
-  - Tiêu đề sự kiện, ví dụ: "Giỗ cụ Nguyễn Văn A (đời 3) – 12/3 âm lịch".
-  - Có lời nhắc trước 1 ngày và trước 7 ngày. Ứng dụng lịch nào bỏ qua lời nhắc trong lịch đăng ký thì người dùng tự bật thông báo cho lịch đó.
-  - Token thu hồi và tạo lại được. Lịch chỉ chứa tên và ngày giỗ của người đã mất.
+**Trang "Ngày giỗ" (`/ngay-gio`)**
+
+- Xem 30 ngày tới (mặc định), 90 ngày tới, hoặc theo tháng. Cách xem theo tháng có lịch tháng (thứ hai đầu tuần), mỗi ô ghi ngày dương, ngày âm (mùng 1 ghi cả tháng) và số người có giỗ; bấm vào ô thì cuộn tới ngày đó trong danh sách.
+- Danh sách gom theo ngày: thứ, ngày dương, ngày âm của chính ngày giỗ, "còn n ngày". Mỗi người có đời, nhãn "giỗ đầu" / "giỗ hết" (năm thứ 1, 2), quan hệ nếu là vợ/chồng của người trong họ ("Vợ cả của Nguyễn Văn A"), ngày mất âm lịch kèm năm can chi, năm thứ mấy, ngày tiên thường.
+- Lọc theo chi: chọn người đứng đầu chi (gợi ý sẵn các con của thủy tổ, hoặc tìm bất kỳ ai). Chi gồm người đó, con cháu ruột và nuôi (không tính con riêng của vợ/chồng) và vợ/chồng của họ.
+- Cuối trang liệt kê những người đã mất mà chưa đủ ngày, tháng mất để admin bổ sung.
+- Cách xem và chi nằm trong đường dẫn: `?xem=30|90|thang&thang=2026-12&chi=<id>`.
+- Trang chủ có khung "Giỗ sắp tới": các lần giỗ trong 30 ngày tới (tối đa 6).
+
+**Link lịch iCal**
+
+- Mỗi người dùng (cả người chỉ xem) tự tạo link riêng `/cal/<token>.ics` ở trang Ngày giỗ, kèm nút sao chép, "Thêm vào Google Calendar" (`calendar.google.com/calendar/render?cid=webcal://…`), "Mở bằng ứng dụng lịch" (`webcal://…`) và hướng dẫn. Token là 24 byte ngẫu nhiên (32 ký tự base64url), lưu trong bảng `calendar_tokens` (mỗi email một dòng, kèm lần dùng gần nhất). Đổi link thì token cũ hết dùng được; tắt link thì xóa dòng. Admin bỏ mời một người thì link của người đó cũng bị xóa; mỗi lần tải lịch đều kiểm tra chủ link còn được mời.
+- `?chi=<id>` chỉ lấy ngày giỗ trong một chi (trang Ngày giỗ đang lọc chi thì link mặc định có tham số này).
+- Vì iCal không lặp được theo âm lịch, app liệt kê từng lần giỗ **từ đầu tháng trước đến hết tháng thứ 12 sau tháng này**. Lịch đặt `REFRESH-INTERVAL` 12 giờ nên khoảng thời gian tự trượt theo. (Bản thiết kế đầu định liệt kê 4 năm; đã rút ngắn vì giới hạn CPU, xem mục 2.)
+- Mỗi lần giỗ là một sự kiện cả ngày, `UID` = `gio-<người>-<năm âm>@giapha` để ứng dụng lịch cập nhật đúng sự kiện khi dữ liệu đổi.
+  - Tiêu đề: "Giỗ Nguyễn Văn A (đời 3) – 12/3 âm lịch"; năm thứ 1, 2 thì "Giỗ đầu…", "Giỗ hết…". Không thêm "cụ", "ông", "bà" vì cách gọi tùy tuổi và vai vế.
+  - Mô tả: ngày mất âm lịch kèm năm can chi, năm thứ mấy, ngày tiên thường, link tới hồ sơ (cần đăng nhập mới xem được).
+  - Lời nhắc 9 giờ sáng trước 7 ngày và trước 1 ngày. Google Calendar thường bỏ qua lời nhắc của lịch đăng ký bằng link; lịch iPhone, máy Mac giữ được nếu khi đăng ký tắt mục "Xóa cảnh báo". Trang Ngày giỗ ghi rõ điều này.
+  - Lịch chỉ chứa tên, đời và ngày giỗ của người đã mất; không có quan hệ, ghi chú, nơi an táng hay thông tin người còn sống.
+- `ETag` = phiên bản dữ liệu + ngày đầu của khoảng thời gian + chi, nên ứng dụng lịch hỏi lại mà dữ liệu chưa đổi thì nhận 304 (chỉ đọc vài dòng D1).
+- Ngày "hôm nay" của Worker tính theo giờ Việt Nam (UTC+7).
 
 ## 6. Đăng nhập và phân quyền
 
@@ -254,8 +271,10 @@ DELETE /api/invites/:email                admin: bỏ mời
 GET    /api/auth/*, POST /api/auth/*      Better Auth: sign-in/social, callback/google, sign-out…
 GET    /api/audit                         admin
 GET    /api/export.json                   admin
-POST   /api/me/calendar-token             tạo hoặc đổi link lịch của mình
-GET    /cal/:token.ics                    không cần đăng nhập, xác thực bằng token
+GET    /api/me/calendar-token             link lịch của mình: { calendar: { token, createdAt, lastUsedAt } | null }
+POST   /api/me/calendar-token             tạo hoặc đổi link lịch của mình (link cũ hết dùng được)
+DELETE /api/me/calendar-token             tắt link lịch của mình
+GET    /cal/:token.ics[?chi=<id>]         không cần đăng nhập, xác thực bằng token; 304 nếu ETag khớp
 ```
 
 Mỗi thao tác ghi chạy trong một D1 batch (transaction), gồm: thay đổi dữ liệu, ghi `audit_log` và tăng `data_version`. Lỗi trả về `{ error, issues? }` với thông báo tiếng Việt (400 dữ liệu sai, 401 chưa đăng nhập, 403 không phải admin, 404 không tìm thấy, 409 trùng hoặc mâu thuẫn).
@@ -274,7 +293,7 @@ Các ràng buộc ở mục 3.2 (vòng lặp, một cặp cha mẹ ruột, khôn
 
 Kiểm tra vòng lặp (một người không được làm con của chính con cháu mình) dùng truy vấn đệ quy `WITH RECURSIVE` trong D1, chỉ đọc nhánh con cháu liên quan chứ không đọc cả cây, để tiết kiệm hạn mức đọc của gói miễn phí.
 
-Bảng `calendar_tokens` được thêm ở bước 7 (lịch ngày giỗ).
+Bảng `calendar_tokens` (`token` khóa chính, `email` duy nhất, `created_at`, `last_used_at`) thêm ở bước 7 (migration `0002_calendar_tokens`). `last_used_at` chỉ cập nhật khi đã cũ hơn một giờ để đỡ tốn lượt ghi D1.
 
 ### Các trang giao diện
 
@@ -285,6 +304,7 @@ Bảng `calendar_tokens` được thêm ở bước 7 (lịch ngày giỗ).
 | `/nguoi/:id` | Hồ sơ: thông tin, ngày giỗ sắp tới, cha mẹ, anh chị em (cùng cha mẹ, cùng cha khác mẹ…), từng cuộc hôn nhân kèm các con |
 | `/pha-do` | Phả đồ dòng họ (§4.1); `?nguoi=<id>` mở tới và làm nổi bật một người |
 | `/pha-do/:id?tren=3&duoi=2` | Phả đồ quanh một người (§4.2): số đời phía trên, phía dưới |
+| `/ngay-gio?xem=30\|90\|thang&thang=&chi=` | Ngày giỗ (§5.3): giỗ sắp tới, lịch tháng, lọc theo chi, link lịch iCal |
 | `/nguoi/moi`, `/nguoi/:id/sua` | Thêm, sửa một người (admin) |
 | `/nguoi/:id/them/vo-chong`, `…/con`, `…/cha-me` | Thêm người thân: nhập người mới hoặc chọn người đã có (admin). Mở từ phả đồ thì có `?ve=<đường dẫn phả đồ>` để lưu xong quay lại đúng chỗ (chỉ nhận đường dẫn bắt đầu bằng `/pha-do`) |
 | `/cai-dat` | Tên dòng họ, thủy tổ, quy tắc giỗ, mốc đổi múi giờ âm lịch (admin) |
@@ -311,8 +331,8 @@ Người chỉ xem không thấy nút sửa nào; mở thẳng trang của admin
 giapha/
 ├── src/
 │   ├── client/      React SPA (pages/, components/, chart/ = phả đồ)
-│   ├── worker/      Hono API, auth, cron sao lưu, lịch iCal
-│   └── shared/      types, zod schemas, FlexDate, lunar/, gio.ts, generation.ts
+│   ├── worker/      Hono API, auth, lịch iCal (ical.ts, services/calendar.ts), cron sao lưu
+│   └── shared/      types, zod schemas, FlexDate, lunar/, gio.ts, gio-list.ts, generation.ts
 ├── migrations/      D1 SQL migrations
 ├── tests/e2e/       Playwright
 ├── docs/design.md
@@ -334,6 +354,17 @@ giapha/
   | Kéo phả đồ | 60 khung hình/giây | 60 khung hình/giây, không khung nào bị giật |
   | Tìm và trượt tới một người | 0,18 giây | 0,6 giây |
 
+- Thời gian tạo file lịch iCal (bước 7, Node trên máy dev, chưa tính đọc D1):
+
+  | Dữ liệu | Thời gian | Số sự kiện | Dung lượng |
+  | --- | --- | --- | --- |
+  | 500 người, 1/3 có ngày mất | ~7 ms | 201 | 139 KB |
+  | 1.500 người, 1/3 có ngày mất | ~10–12 ms | 593 | 409 KB |
+  | 5.000 người, 1/3 có ngày mất | ~30 ms | 1.964 | 1,4 MB |
+  | 5.000 người, ai cũng có ngày mất | ~105 ms | 5.931 | 4 MB |
+
+  Bản đầu liệt kê 4 năm, mất ~0,7 giây và 14 MB với 5.000 người; sau khi rút còn khoảng 13 tháng, gập dòng theo byte nhanh hơn và chỉ đọc các cột cần thiết thì được như bảng trên.
+
 ## 12. Lộ trình triển khai
 
 1. **Khởi tạo project:** Vite + React + Hono Worker + D1 + Drizzle + Tailwind; cấu hình lint và test.
@@ -351,3 +382,5 @@ giapha/
 - **Người lớn tuổi không có tài khoản Google:** bản đầu chưa đăng nhập bằng email được. Nếu cần, mua tên miền (khoảng 10 USD/năm) để bật mã OTP qua email.
 - **Hiệu năng phả đồ** trên điện thoại cấu hình yếu: cần thử sớm với dữ liệu giả.
 - **Đổi thủy tổ** sẽ làm thay đổi số đời của mọi người; cần cảnh báo admin trước khi đổi.
+- **Giới hạn CPU 10 ms của gói miễn phí:** dòng họ trên khoảng 1.000–1.500 người có ngày mất thì lần tải lịch iCal (và `/api/tree`) có thể vượt giới hạn. Cách xử lý: dùng link lịch theo chi (`?chi=`), hoặc chuyển Workers sang gói trả phí (5 USD/tháng, giới hạn CPU cao hơn nhiều).
+- **Lời nhắc trong lịch đăng ký:** Google Calendar thường bỏ qua lời nhắc (VALARM) của lịch đăng ký bằng link, nên người dùng Google Calendar có thể không được báo trước.

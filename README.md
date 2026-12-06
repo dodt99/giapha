@@ -35,6 +35,8 @@ Lấy Google Client ID/Secret: xem [docs/huong-dan-dang-nhap-google.md](docs/huo
 | `/nguoi/:id` | Hồ sơ một người: ngày giỗ, cha mẹ, anh chị em, vợ/chồng và các con |
 | `/pha-do` | Phả đồ dòng họ từ thủy tổ: kéo, phóng to, thu gọn từng nhánh, tìm người, công tắc **Chỉ dòng nam** |
 | `/pha-do/:id` | Phả đồ quanh một người: tổ tiên nội ngoại phía trên, anh chị em cùng hàng, con cháu phía dưới |
+| `/ngay-gio` | Ngày giỗ trong 30, 90 ngày tới hoặc theo tháng, lọc theo chi; tạo link lịch để thêm vào Google Calendar, lịch iPhone |
+| `/cal/<token>.ics` | Lịch ngày giỗ cho ứng dụng lịch (không cần đăng nhập; mỗi người có link riêng, đổi hoặc tắt được) |
 | `/nguoi/:id/them/vo-chong` · `con` · `cha-me` | Thêm người thân (người mới hoặc chọn người đã có) |
 | `/cai-dat` | Tên dòng họ, thủy tổ, quy tắc giỗ |
 | `/nguoi-dung` | Mời người xem, phân quyền |
@@ -62,7 +64,7 @@ src/client/   giao diện React (SPA)
   components/ ô nhập (ngày âm/dương, chọn người…), hộp thoại, thành phần dùng chung
   chart/      phả đồ: dựng các ô (model.ts), xếp vị trí (layout.ts), kéo/phóng (usePanZoom.ts),
               vẽ (ChartView.tsx), nhớ trạng thái thu gọn (view-state.ts)
-src/worker/   API (Hono) chạy trên Cloudflare Workers
+src/worker/   API (Hono) chạy trên Cloudflare Workers, lịch iCal (ical.ts)
   auth/       đăng nhập Google (Better Auth), vai trò, middleware kiểm tra quyền
   db/         schema Drizzle
   services/   xử lý dữ liệu, kiểm tra ràng buộc, nhật ký thay đổi

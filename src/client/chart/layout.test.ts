@@ -3,7 +3,7 @@ import type { TreeIndex } from '../../shared/tree-index';
 import type { Union, UnionChild } from '../../shared/types';
 import { BOX_H, CARD_W, layoutChart, ROW_H, type ChartLayout } from './layout';
 import { buildAroundModel, buildClanModel } from './model';
-import { child, makeIndex, sampleIndex, union } from './test-data';
+import { child, makeIndex, sampleIndex, union } from '../../shared/test-data';
 
 /** Không có hai hộp cùng hàng chồng lên nhau. */
 function expectNoOverlap(layout: ChartLayout) {

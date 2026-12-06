@@ -2,6 +2,7 @@ import { createBrowserRouter } from 'react-router';
 import { Layout } from './Layout';
 import { AddRelativePage } from './pages/AddRelativePage';
 import { AroundPage } from './pages/AroundPage';
+import { GioPage } from './pages/GioPage';
 import { HomePage } from './pages/HomePage';
 import { NotFoundPage } from './pages/NotFoundPage';
 import { PeoplePage } from './pages/PeoplePage';
@@ -18,6 +19,7 @@ export const router = createBrowserRouter([
       { index: true, element: <HomePage /> },
       { path: 'pha-do', element: <TreePage />, handle: { fullBleed: true } },
       { path: 'pha-do/:id', element: <AroundPage />, handle: { fullBleed: true } },
+      { path: 'ngay-gio', element: <GioPage /> },
       { path: 'nguoi', element: <PeoplePage /> },
       { path: 'nguoi/moi', element: <NewPersonPage /> },
       { path: 'nguoi/:id', element: <PersonPage /> },

@@ -78,6 +78,11 @@ export async function call(method: string, path: string, opts: RequestOptions = 
   return res;
 }
 
+/** Gọi một đường dẫn ngoài /api (ví dụ /cal/<token>.ics), không đăng nhập. */
+export function callPath(path: string, init: RequestInit = {}): Promise<Response> {
+  return Promise.resolve(app.request(path, init, env));
+}
+
 /** Gọi API và kiểm tra mã trạng thái, trả về JSON. */
 export async function expectJson<T = unknown>(res: Response | Promise<Response>, status: number): Promise<T> {
   const r = await res;

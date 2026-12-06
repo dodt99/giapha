@@ -2,16 +2,11 @@ import { Hono } from 'hono';
 import type { AppEnv } from '../auth';
 import { currentVersion } from '../services/commit';
 import { loadTree } from '../services/tree';
+import { matchesEtag } from './util';
 
 export const treeRoutes = new Hono<AppEnv>();
 
 const etagOf = (version: number) => `"v${version}"`;
-
-/** Cloudflare có thể đổi ETag thành dạng yếu (W/"…") khi nén, nên so sánh bỏ tiền tố W/. */
-function matchesEtag(header: string | undefined, etag: string): boolean {
-  if (!header) return false;
-  return header.split(',').some((t) => t.trim().replace(/^W\//, '') === etag);
-}
 
 /** Toàn bộ dữ liệu gia phả. Trả 304 nếu client đã có đúng phiên bản (If-None-Match). */
 treeRoutes.get('/', async (c) => {

@@ -4,6 +4,7 @@ import { authenticate, roleForEmail, type AppEnv, type AuthProvider } from './au
 import { createDb } from './db/client';
 import { HttpError } from './errors';
 import { adminRoutes } from './routes/admin';
+import { calendarFeed, calendarLinkRoutes } from './routes/calendar';
 import { inviteRoutes } from './routes/invites';
 import { personRoutes } from './routes/persons';
 import { relativeRoutes } from './routes/relatives';
@@ -59,6 +60,7 @@ export function createApp({ auth }: AppDeps) {
 
   api.use(authenticate(auth));
 
+  api.route('/me/calendar-token', calendarLinkRoutes);
   api.route('/tree', treeRoutes);
   api.route('/persons', personRoutes);
   api.route('/unions', unionRoutes);
@@ -70,5 +72,9 @@ export function createApp({ auth }: AppDeps) {
   api.all('*', (c) => c.json({ error: 'Không tìm thấy' } satisfies ApiError, 404));
 
   app.route('/api', api);
+
+  /** Lịch ngày giỗ cho ứng dụng lịch: không cần đăng nhập, xác thực bằng token trong đường dẫn. */
+  app.get('/cal/:file', calendarFeed);
+
   return app;
 }

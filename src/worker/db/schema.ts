@@ -100,4 +100,17 @@ export const invites = sqliteTable('invites', {
   invitedBy: text('invited_by').notNull(),
 });
 
+/**
+ * Link lịch iCal riêng của mỗi người dùng (/cal/<token>.ics). Mỗi email một
+ * token; đổi link thì thay token, tắt link thì xóa dòng.
+ */
+export const calendarTokens = sqliteTable('calendar_tokens', {
+  token: text('token').primaryKey(),
+  /** Email viết thường của người dùng. */
+  email: text('email').notNull().unique(),
+  createdAt: integer('created_at').notNull(),
+  /** Lần gần nhất ứng dụng lịch tải lịch (cập nhật tối đa mỗi giờ một lần). */
+  lastUsedAt: integer('last_used_at'),
+});
+
 export * from './auth-schema';

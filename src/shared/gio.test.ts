@@ -162,4 +162,12 @@ describe('upcomingGios', () => {
     expect(upcomingGios(persons, { y: 2025, m: 3, d: 28 }, 1)).toEqual([]);
     expect(upcomingGios(persons, { y: 2025, m: 3, d: 28 }, 0)).toEqual([]);
   });
+
+  it('dùng mốc đổi múi giờ âm lịch trong cài đặt khi đổi ngày mất dương lịch', () => {
+    // Mất 29/1/1968: miền Bắc (mốc 1968) là mùng 1 Tết Mậu Thân, miền Nam (mốc 1976) là 30 Tết Đinh Mùi.
+    const p = [{ id: 'x', death: { cal: 'solar', y: 1968, m: 1, d: 29 } satisfies FlexDate }];
+    const from = { y: 2026, m: 2, d: 10 };
+    expect(upcomingGios(p, from, 15).map((g) => iso(g.date))).toEqual(['2026-02-17']);
+    expect(upcomingGios(p, from, 15, undefined, { cutoverYear: 1976 }).map((g) => iso(g.date))).toEqual(['2026-02-16']);
+  });
 });

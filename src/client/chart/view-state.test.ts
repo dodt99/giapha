@@ -1,6 +1,6 @@
 import { describe, expect, it } from 'vitest';
 import { buildClanModel } from './model';
-import { sampleIndex } from './test-data';
+import { sampleIndex } from '../../shared/test-data';
 import { DEFAULT_CLAN_VIEW, openChecker, parseClanView, revealBox, withOverride } from './view-state';
 
 describe('trạng thái xem phả đồ', () => {
