@@ -1,6 +1,6 @@
 import { useQueryClient } from '@tanstack/react-query';
 import { useState } from 'react';
-import { Link, NavLink, Outlet } from 'react-router';
+import { Link, NavLink, Outlet, useMatches } from 'react-router';
 import { errorMessage } from './api';
 import { CurrentUserContext, signOut, useMe, type CurrentUser } from './auth';
 import { Button, CenteredPage, ErrorBox, Loading } from './components/ui';
@@ -8,8 +8,14 @@ import { LoginPage } from './pages/LoginPage';
 import { NotInvitedPage } from './pages/NotInvitedPage';
 
 /** Khung chung: chỉ hiện nội dung khi đã đăng nhập và được mời. */
+/** Trang chiếm trọn phần dưới thanh trên cùng (phả đồ): khai báo `handle: { fullBleed: true }` ở route. */
+function useFullBleed(): boolean {
+  return useMatches().some((m) => (m.handle as { fullBleed?: boolean } | undefined)?.fullBleed);
+}
+
 export function Layout() {
   const me = useMe();
+  const fullBleed = useFullBleed();
 
   if (me.isPending) {
     return (
@@ -38,9 +44,9 @@ export function Layout() {
   const current: CurrentUser = { ...user, role: user.role };
   return (
     <CurrentUserContext value={current}>
-      <div className="min-h-dvh bg-brand-50 text-stone-900">
+      <div className={`bg-brand-50 text-stone-900 ${fullBleed ? 'flex h-dvh flex-col' : 'min-h-dvh'}`}>
         <Header user={current} />
-        <main className="mx-auto max-w-5xl px-4 py-6">
+        <main className={fullBleed ? 'flex min-h-0 flex-1 flex-col' : 'mx-auto max-w-5xl px-4 py-6'}>
           <Outlet />
         </main>
       </div>
@@ -75,6 +81,9 @@ function Header({ user }: { user: CurrentUser }) {
         <nav className="order-last -mx-1 flex w-full gap-1 overflow-x-auto text-sm sm:order-none sm:w-auto">
           <NavLink to="/" end className={navClass}>
             Trang chủ
+          </NavLink>
+          <NavLink to="/pha-do" className={navClass}>
+            Phả đồ
           </NavLink>
           <NavLink to="/nguoi" className={navClass}>
             Danh sách

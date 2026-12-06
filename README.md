@@ -33,11 +33,13 @@ Lấy Google Client ID/Secret: xem [docs/huong-dan-dang-nhap-google.md](docs/huo
 | `/` | Trang chủ: thủy tổ và số liệu chung. Chưa có dữ liệu thì bắt đầu bằng nút **Thêm thủy tổ** |
 | `/nguoi` | Danh sách mọi người, tìm không cần gõ dấu |
 | `/nguoi/:id` | Hồ sơ một người: ngày giỗ, cha mẹ, anh chị em, vợ/chồng và các con |
+| `/pha-do` | Phả đồ dòng họ từ thủy tổ: kéo, phóng to, thu gọn từng nhánh, tìm người, công tắc **Chỉ dòng nam** |
+| `/pha-do/:id` | Phả đồ quanh một người: tổ tiên nội ngoại phía trên, anh chị em cùng hàng, con cháu phía dưới |
 | `/nguoi/:id/them/vo-chong` · `con` · `cha-me` | Thêm người thân (người mới hoặc chọn người đã có) |
 | `/cai-dat` | Tên dòng họ, thủy tổ, quy tắc giỗ |
 | `/nguoi-dung` | Mời người xem, phân quyền |
 
-Các nút thêm, sửa, xóa chỉ hiện với admin.
+Các nút thêm, sửa, xóa chỉ hiện với admin. Trên phả đồ, bấm vào một ô để xem nhanh thông tin; admin thêm vợ/chồng, con, cha mẹ ngay từ đó và được đưa về đúng chỗ trên phả đồ sau khi lưu.
 
 ## Database
 
@@ -58,6 +60,8 @@ npm test               # unit test (src/shared, src/client) + test Worker chạy
 src/client/   giao diện React (SPA)
   pages/      các trang
   components/ ô nhập (ngày âm/dương, chọn người…), hộp thoại, thành phần dùng chung
+  chart/      phả đồ: dựng các ô (model.ts), xếp vị trí (layout.ts), kéo/phóng (usePanZoom.ts),
+              vẽ (ChartView.tsx), nhớ trạng thái thu gọn (view-state.ts)
 src/worker/   API (Hono) chạy trên Cloudflare Workers
   auth/       đăng nhập Google (Better Auth), vai trò, middleware kiểm tra quyền
   db/         schema Drizzle

@@ -60,7 +60,12 @@ function Home({ index }: { index: TreeIndex }) {
         <Stat label="Số đời" value={deepest ?? '–'} />
       </div>
       <div className="flex flex-wrap gap-3">
-        <Link to="/nguoi" className={primaryLink}>
+        {index.root && (
+          <Link to="/pha-do" className={primaryLink}>
+            Xem phả đồ
+          </Link>
+        )}
+        <Link to="/nguoi" className={index.root ? secondaryLink : primaryLink}>
           Xem danh sách người
         </Link>
         {isAdmin && (

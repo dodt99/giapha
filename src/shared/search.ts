@@ -3,6 +3,20 @@
  * "Nguyễn  Văn Đức" → "nguyen van duc"
  */
 export function normalizeVietnamese(text: string): string {
+  let result = cache.get(text);
+  if (result === undefined) {
+    if (cache.size >= CACHE_LIMIT) cache.clear();
+    result = normalize(text);
+    cache.set(text, result);
+  }
+  return result;
+}
+
+/** Nhớ kết quả chuẩn hóa: tìm kiếm gõ từng chữ trên vài nghìn tên không phải tính lại. */
+const cache = new Map<string, string>();
+const CACHE_LIMIT = 50_000;
+
+function normalize(text: string): string {
   return text
     .normalize('NFD')
     .replace(/[̀-ͯ]/g, '')

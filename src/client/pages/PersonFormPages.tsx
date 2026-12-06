@@ -10,6 +10,7 @@ import { TreeGate } from '../components/tree';
 import { Button, Card, ErrorBox } from '../components/ui';
 import { useCreatePerson, useUpdatePerson, useUpdateSettings } from '../mutations';
 import { buildPerson, personDraft, type PersonErrors } from '../person-draft';
+import { RETURN_PARAM, returnPathWithFocus } from '../return-to';
 import { NotFoundPage } from './NotFoundPage';
 
 /** Thêm một người mới, chưa nối với ai (thường dùng cho thủy tổ). */
@@ -103,6 +104,7 @@ export function EditPersonPage() {
 
 function EditPersonForm({ person, index }: { person: Person; index: TreeIndex }) {
   const navigate = useNavigate();
+  const [params] = useSearchParams();
   const [draft, setDraft] = useState(() => personDraft(person));
   const [errors, setErrors] = useState<PersonErrors>({});
   const update = useUpdatePerson();
@@ -115,7 +117,11 @@ function EditPersonForm({ person, index }: { person: Person; index: TreeIndex })
     update.mutate(
       { id: person.id, patch: built.value },
       {
-        onSuccess: () => navigate(`/nguoi/${person.id}`, { replace: true, state: { flash: 'Đã lưu thay đổi' } }),
+        onSuccess: () =>
+          navigate(returnPathWithFocus(params.get(RETURN_PARAM), person.id) ?? `/nguoi/${person.id}`, {
+            replace: true,
+            state: { flash: `Đã lưu thay đổi của ${person.fullName}` },
+          }),
         onError: (err) => setErrors({ form: errorMessage(err) }),
       },
     );

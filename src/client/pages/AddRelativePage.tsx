@@ -13,6 +13,7 @@ import { Button, Card, ErrorBox } from '../components/ui';
 import { useAddRelative } from '../mutations';
 import { buildPerson, personDraft, type PersonErrors } from '../person-draft';
 import { KIND_OPTIONS, parseOrder, STATUS_OPTIONS } from '../relation-options';
+import { RETURN_PARAM, returnPathWithFocus } from '../return-to';
 import { NotFoundPage } from './NotFoundPage';
 
 type Relation = 'spouse' | 'child' | 'parent';
@@ -131,7 +132,10 @@ function AddRelativeForm({ anchor, relation, index }: { anchor: Person; relation
 
     add.mutate(body, {
       onSuccess: ({ data }) =>
-        navigate(`/nguoi/${anchor.id}`, { replace: true, state: { flash: `Đã thêm ${data.person.fullName}` } }),
+        navigate(returnPathWithFocus(params.get(RETURN_PARAM), data.person.id) ?? `/nguoi/${anchor.id}`, {
+          replace: true,
+          state: { flash: `Đã thêm ${data.person.fullName}` },
+        }),
       onError: (err) => setErrors({ form: errorMessage(err) }),
     });
   }

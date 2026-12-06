@@ -58,7 +58,7 @@ Cloudflare Worker (Hono)
 |---|---|---|
 | Frontend | React + TypeScript + Vite, React Router, TanStack Query, Tailwind CSS | SPA, giao diện tiếng Việt |
 | PWA | vite-plugin-pwa (Workbox) | |
-| Phả đồ | d3-flextree + d3-zoom, vẽ bằng SVG | Tự làm layout để xử lý nhiều vợ/chồng và thu gọn theo chi |
+| Phả đồ | d3-hierarchy (layout), thẻ HTML + đường nối SVG, tự viết kéo/phóng | Tự dựng mô hình ô để xử lý nhiều vợ/chồng, ô tham chiếu và thu gọn theo chi |
 | API | Hono trên Cloudflare Workers | |
 | Database | D1 + Drizzle ORM, migration bằng SQL | |
 | Đăng nhập | Better Auth (Google OAuth) | Chạy được trên Workers + D1. Mã OTP qua email để sau, khi có tên miền |
@@ -163,27 +163,34 @@ Email trong `invites` luôn lưu chữ thường. Admin gốc (`ADMIN_EMAIL`) kh
 
 ## 4. Phả đồ
 
+Có hai trang: `/pha-do` (phả đồ dòng họ) và `/pha-do/:id` (phả đồ quanh một người). Cả hai chiếm hết chiều cao màn hình, có thanh công cụ ở trên.
+
 ### 4.1 Phả đồ dòng họ (cách xem mặc định)
 
-- Gốc là thủy tổ. Mỗi ô gồm một người trong họ và các vợ/chồng của người đó, xếp theo thứ tự, có nhãn "Vợ cả", "Vợ hai", "Chồng".
-- Các con nối từ đúng cặp hôn nhân sinh ra mình, xếp theo thứ tự con.
-- Công tắc **"Chỉ dòng nam"**: con gái vẫn hiện (kèm chồng) nhưng không mở tiếp xuống con cháu bên ngoại.
-- Thu gọn hoặc mở từng nhánh. Mặc định mở sẵn vài đời đầu; app nhớ trạng thái thu gọn.
-- Nếu một người xuất hiện ở hai chỗ (ví dụ kết hôn trong họ), chỉ vẽ đầy đủ một lần. Chỗ còn lại là ô tham chiếu, bấm vào để nhảy tới.
-- Layout dùng d3-flextree vì các ô rộng khác nhau tùy số vợ/chồng. Đường nối vuông góc kiểu phả đồ truyền thống.
+- Gốc là thủy tổ. Mỗi ô gồm một người trong họ và các vợ/chồng của người đó, xếp theo thứ tự, có nhãn "Vợ cả", "Vợ hai", "Chồng". Con nuôi, con riêng cũng có nhãn.
+- Các con nối từ đúng cặp hôn nhân sinh ra mình, xếp theo thứ tự con. Một vợ thì đường nối đi từ khe giữa hai vợ chồng; nhiều vợ thì đi từ thẻ của từng bà. Con nuôi, con riêng nối bằng nét đứt.
+- Con riêng của vợ/chồng (không có quan hệ cha mẹ với người trong họ) chỉ ghi tên, không vẽ tiếp xuống.
+- Mỗi người nằm ở hàng đúng với đời đã tính (§3.4); bên trái có thước "Đời 1, Đời 2…".
+- Công tắc **"Chỉ dòng nam"**: con gái vẫn hiện (kèm chồng) nhưng không vẽ tiếp xuống con cháu bên ngoại; ô của con gái ghi "n con (bên ngoại)".
+- Thu gọn hoặc mở từng nhánh bằng nút `+số con` / `−` dưới ô. Mặc định mở sẵn các đời đầu sao cho phả đồ không rộng quá khoảng 2,5 lần màn hình (luôn mở ít nhất thủy tổ). Có nút "Mở tất cả" và "Thu gọn". Trạng thái thu gọn và công tắc dòng nam được nhớ trong `localStorage` của trình duyệt. Khi bấm thu gọn/mở, ô vừa bấm đứng yên tại chỗ trên màn hình.
+- Nếu một người xuất hiện ở hai chỗ (ví dụ anh em họ lấy nhau, hoặc làm con nuôi của một cặp khác trong họ), chỉ vẽ đầy đủ một lần ở chỗ gần thủy tổ nhất. Chỗ còn lại là ô tham chiếu viền đứt có dấu ↪, bấm vào để nhảy tới.
+- Layout dùng `tree()` của d3-hierarchy, với khoảng cách giữa hai ô tính theo bề rộng thật của từng ô (ô có nhiều vợ thì rộng hơn). Đường nối vuông góc kiểu phả đồ truyền thống, mỗi nhóm con có một thanh ngang riêng.
 
 ### 4.2 Xem quanh một người
 
-- Phía trên: tổ tiên hai bên nội ngoại, tối đa N đời.
-- Phía dưới: con cháu N đời. Anh chị em ruột xếp bên cạnh.
+- Gốc là ô cha mẹ của người đang xem (ô này luôn mở). Người đang xem và anh chị em ruột ở cùng một hàng; người đang xem có viền vàng.
+- Phía dưới: con cháu của người đang xem, mặc định 2 đời (chọn 0–5). Nhánh của anh chị em thu gọn sẵn, bấm để mở.
+- Phía trên: tổ tiên hai bên nội ngoại theo cha mẹ ruột (cha mẹ đầu tiên nếu có nhiều cặp), mặc định 3 đời (chọn 1–5), nhãn "Ông nội", "Bà ngoại", "Cụ ông", "Kỵ bà"…
+- Thước bên trái ghi tên hàng theo người đang xem: Kỵ, Cụ, Ông bà, Cha mẹ, Anh chị em, Con, Cháu, Chắt, Chút, Chít.
+- Số đời lưu trong đường dẫn (`?tren=3&duoi=2`) để gửi link cho người khác.
 
 ### 4.3 Thao tác chung
 
-- Phóng to/thu nhỏ và kéo bằng chuột hoặc ngón tay.
-- Tìm theo tên, gõ không dấu vẫn ra ("nguyen van a" tìm được "Nguyễn Văn A"); app nhảy tới và làm nổi bật người đó.
-- Bấm vào ô để mở hồ sơ. Admin có thêm menu nhanh: thêm vợ/chồng, thêm con, thêm cha mẹ, sửa.
-- Màu sắc phân biệt nam, nữ và người đã mất.
-- Hiệu năng: vài nghìn ô SVG vẫn chạy ổn khi có thu gọn nhánh. Nếu chậm, chỉ vẽ các ô đang nằm trong vùng nhìn thấy.
+- Kéo bằng chuột hoặc một ngón tay; phóng to/thu nhỏ bằng con lăn, chụm hai ngón, phím `+`/`-` hoặc nút trên màn hình; phím mũi tên để di chuyển. Có nút "Xem toàn bộ phả đồ" và "Về thủy tổ" / "Về <người đang xem>".
+- Tìm theo tên, gõ không dấu vẫn ra ("nguyen van a" tìm được "Nguyễn Văn A"). Chọn kết quả thì app mở nhánh chứa người đó, trượt tới và làm nổi bật ô. Nếu người đó không có trên phả đồ (bị ẩn vì "Chỉ dòng nam", hoặc chưa nối được với thủy tổ) thì báo và gợi ý "Hiện cả bên ngoại" hoặc "Xem quanh người này".
+- Bấm vào ô mở thẻ thông tin: tên, đời, năm sinh – mất, ngày giỗ và lần giỗ tới, nút "Xem hồ sơ", "Quanh người này". Admin có thêm: sửa, thêm vợ/chồng, thêm con, thêm cha mẹ. Thêm/sửa xong app quay lại phả đồ (tham số `?ve=`), trượt tới người vừa thêm/sửa (`?nguoi=<id>`) và báo "Đã thêm …".
+- Màu sắc: viền trái xanh cho nam, hồng cho nữ, xám khi chưa rõ; người đã mất có nền xám. Màn hình rộng có chú thích màu ở góc dưới.
+- Vẽ bằng thẻ HTML đặt tuyệt đối trong một lớp được dịch/phóng bằng CSS `transform`, đường nối là một lớp SVG. Kéo và phóng chỉ đổi `transform` của lớp đó, không vẽ lại React. Chỉ vẽ các ô nằm trong vùng nhìn thấy cộng thêm một khoảng đệm; khi kéo ra ngoài vùng đó mới tính lại.
 
 ## 5. Âm lịch và ngày giỗ
 
@@ -276,8 +283,10 @@ Bảng `calendar_tokens` được thêm ở bước 7 (lịch ngày giỗ).
 | `/` | Trang chủ: thủy tổ, số người, số cặp, số đời; dữ liệu trống thì có nút "Thêm thủy tổ" |
 | `/nguoi` | Danh sách: tìm không dấu, lọc người chưa nối với thủy tổ |
 | `/nguoi/:id` | Hồ sơ: thông tin, ngày giỗ sắp tới, cha mẹ, anh chị em (cùng cha mẹ, cùng cha khác mẹ…), từng cuộc hôn nhân kèm các con |
+| `/pha-do` | Phả đồ dòng họ (§4.1); `?nguoi=<id>` mở tới và làm nổi bật một người |
+| `/pha-do/:id?tren=3&duoi=2` | Phả đồ quanh một người (§4.2): số đời phía trên, phía dưới |
 | `/nguoi/moi`, `/nguoi/:id/sua` | Thêm, sửa một người (admin) |
-| `/nguoi/:id/them/vo-chong`, `…/con`, `…/cha-me` | Thêm người thân: nhập người mới hoặc chọn người đã có (admin) |
+| `/nguoi/:id/them/vo-chong`, `…/con`, `…/cha-me` | Thêm người thân: nhập người mới hoặc chọn người đã có (admin). Mở từ phả đồ thì có `?ve=<đường dẫn phả đồ>` để lưu xong quay lại đúng chỗ (chỉ nhận đường dẫn bắt đầu bằng `/pha-do`) |
 | `/cai-dat` | Tên dòng họ, thủy tổ, quy tắc giỗ, mốc đổi múi giờ âm lịch (admin) |
 | `/nguoi-dung` | Mời người xem, phân quyền (admin) |
 
@@ -301,7 +310,7 @@ Người chỉ xem không thấy nút sửa nào; mở thẳng trang của admin
 ```
 giapha/
 ├── src/
-│   ├── client/      React SPA (pages/, components/, tree/)
+│   ├── client/      React SPA (pages/, components/, chart/ = phả đồ)
 │   ├── worker/      Hono API, auth, cron sao lưu, lịch iCal
 │   └── shared/      types, zod schemas, FlexDate, lunar/, gio.ts, generation.ts
 ├── migrations/      D1 SQL migrations
@@ -316,7 +325,14 @@ giapha/
 - Unit (Vitest): âm lịch, quy tắc giỗ, FlexDate, tính đời, layout phả đồ, tìm kiếm không dấu.
 - API (@cloudflare/vitest-plugin, chạy trong workerd với D1 cục bộ): phân quyền, ràng buộc dữ liệu, nhật ký, ETag. Đăng nhập kiểm tra bằng Better Auth thật với phiên tạo sẵn trong D1 và cookie ký đúng cách.
 - E2E (Playwright): giả lập đăng nhập, nhập một gia đình 3 đời có 2 vợ, xem phả đồ, xem ngày giỗ.
-- Dữ liệu giả 5.000 người để thử hiệu năng phả đồ trên điện thoại.
+- Dữ liệu giả 5.000 người để thử hiệu năng phả đồ trên điện thoại. Kết quả đo ở bước 6 (3.538 người trong họ, phần còn lại là vợ/chồng và người chưa nối):
+
+  | | Máy tính | Điện thoại (CPU chậm 4 lần) |
+  | --- | --- | --- |
+  | Mở trang lần đầu (tính layout + vẽ) | 0,33 giây | 1,3 giây |
+  | Bấm "Mở tất cả" | 0,18 giây | |
+  | Kéo phả đồ | 60 khung hình/giây | 60 khung hình/giây, không khung nào bị giật |
+  | Tìm và trượt tới một người | 0,18 giây | 0,6 giây |
 
 ## 12. Lộ trình triển khai
 

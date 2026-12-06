@@ -169,8 +169,12 @@ function Profile({ person, index }: { person: Person; index: TreeIndex }) {
           {person.living === 'deceased' && <Badge>Đã mất</Badge>}
           {person.living === 'alive' && <Badge>Còn sống</Badge>}
         </div>
+        <div className="flex flex-wrap gap-2 pt-1">
+          {gen !== undefined && <SmallLink to={`/pha-do?nguoi=${person.id}`}>Xem trên phả đồ</SmallLink>}
+          <SmallLink to={`/pha-do/${person.id}`}>Phả đồ quanh người này</SmallLink>
+        </div>
         {isAdmin && (
-          <div className="flex flex-wrap gap-2 pt-1">
+          <div className="flex flex-wrap gap-2">
             <SmallLink to={`${base}/sua`}>Sửa thông tin</SmallLink>
             <SmallLink to={`${base}/them/vo-chong`}>Thêm vợ/chồng</SmallLink>
             <SmallLink to={`${base}/them/con${unions.length ? '' : '?voi=khong-ro'}`}>Thêm con</SmallLink>

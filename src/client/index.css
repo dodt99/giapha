@@ -7,3 +7,23 @@
   --color-brand-800: #7c2d12;
   --color-brand-900: #431407;
 }
+
+/* Nháy sáng thẻ vừa tìm thấy trên phả đồ */
+@keyframes chart-flash {
+  0%,
+  100% {
+    box-shadow: 0 0 0 0 rgb(245 158 11 / 0);
+  }
+  30%,
+  60% {
+    box-shadow: 0 0 0 7px rgb(245 158 11 / 0.6);
+  }
+}
+.chart-flash {
+  animation: chart-flash 1.4s ease-out 2;
+}
+@media (prefers-reduced-motion: reduce) {
+  .chart-flash {
+    animation: none;
+  }
+}
