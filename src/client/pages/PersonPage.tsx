@@ -14,7 +14,7 @@ import {
 } from '../../shared/tree-index';
 import type { Person, Union, UnionChild } from '../../shared/types';
 import { errorMessage } from '../api';
-import { useCurrentUser } from '../auth';
+import { useCanEdit } from '../auth';
 import { ChildLinkDialog, UnionDialog } from '../components/RelationDialogs';
 import { Badge, PersonLink, TreeGate } from '../components/tree';
 import { Button, Card, ErrorBox, Notice } from '../components/ui';
@@ -73,7 +73,7 @@ function Section({ title, children, actions }: { title: string; children: ReactN
 type DialogState = { type: 'union'; union: Union } | { type: 'child'; link: UnionChild } | null;
 
 function Profile({ person, index }: { person: Person; index: TreeIndex }) {
-  const isAdmin = useCurrentUser().role === 'admin';
+  const isAdmin = useCanEdit();
   const navigate = useNavigate();
   const flash = (useLocation().state as { flash?: string } | null)?.flash;
   const [dialog, setDialog] = useState<DialogState>(null);

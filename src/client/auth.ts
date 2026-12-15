@@ -2,6 +2,7 @@ import { useQuery, type QueryClient } from '@tanstack/react-query';
 import { createContext, useContext } from 'react';
 import type { MeResponse, Role } from '../shared/api';
 import { apiFetch } from './api';
+import { useOffline } from './offline/network';
 
 export const meQueryKey = ['me'] as const;
 
@@ -30,6 +31,16 @@ export function useCurrentUser(): CurrentUser {
   return user;
 }
 
+/**
+ * Hiện các nút sửa dữ liệu hay không: chỉ admin, và chỉ khi đang có mạng
+ * (không có mạng thì không lưu được, tránh nhập xong mới báo lỗi).
+ */
+export function useCanEdit(): boolean {
+  const user = useCurrentUser();
+  const offline = useOffline();
+  return user.role === 'admin' && !offline;
+}
+
 /** Chuyển sang trang chọn tài khoản Google; xong quay về `returnTo`, lỗi quay về trang chủ kèm ?error=. */
 export async function signInWithGoogle(returnTo: string): Promise<void> {
   const { url } = await apiFetch<{ url: string }>('/auth/sign-in/social', {
@@ -39,7 +50,7 @@ export async function signInWithGoogle(returnTo: string): Promise<void> {
   window.location.assign(url);
 }
 
-/** Đăng xuất rồi xóa dữ liệu đã tải để hiện ngay trang đăng nhập. */
+/** Đăng xuất rồi xóa dữ liệu đã tải để hiện ngay trang đăng nhập (bản lưu offline cũng bị xóa theo). */
 export async function signOut(queryClient: QueryClient): Promise<void> {
   await apiFetch('/auth/sign-out', { method: 'POST', body: {} });
   queryClient.setQueryData<MeResponse>(meQueryKey, { user: null });

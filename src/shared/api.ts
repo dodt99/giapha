@@ -249,6 +249,52 @@ export interface TreeData {
 }
 
 /**
+ * File JSON chứa toàn bộ gia phả: tải về từ trang Cài đặt và cũng là nội dung
+ * mỗi bản sao lưu hằng tuần. Mô tả định dạng: docs/design.md §9.
+ */
+export interface GiaphaExport extends TreeData {
+  format: 'giapha-export';
+  formatVersion: 1;
+  /** Thời điểm xuất (ISO 8601, UTC). */
+  exportedAt: string;
+}
+
+/** Một bản sao lưu trong kho R2. */
+export interface BackupInfo {
+  /** Tên file, dùng để tải về: giapha-20261215T191700Z-v123.json */
+  name: string;
+  /** Thời điểm tạo (ISO 8601). */
+  createdAt: string;
+  /** data_version của dữ liệu trong bản này. */
+  version: number;
+  persons: number;
+  /** Dung lượng (byte). */
+  size: number;
+  /** scheduled: tự động hằng tuần; manual: admin bấm "Sao lưu ngay". */
+  reason: 'scheduled' | 'manual';
+}
+
+export interface BackupList {
+  /** false: Worker chưa gắn kho R2 (binding BACKUPS), xem README. */
+  enabled: boolean;
+  /** Mới nhất trước. */
+  backups: BackupInfo[];
+  /** Dữ liệu hiện tại đã nằm trong bản sao lưu mới nhất (không có thay đổi nào sau đó). */
+  upToDate: boolean;
+  /** Số bản giữ lại; bản cũ hơn tự xóa. */
+  keep: number;
+}
+
+export interface BackupRunResult {
+  /** false: dữ liệu không đổi từ bản gần nhất nên không tạo bản mới. */
+  created: boolean;
+  backup: BackupInfo;
+}
+
+/** ETag của /api/tree theo phiên bản dữ liệu; giao diện gửi lại trong If-None-Match. */
+export const treeEtag = (version: number): string => `"v${version}"`;
+
+/**
  * Các dòng dữ liệu gia phả đã đổi sau một thao tác ghi. Giao diện áp vào bản
  * đã tải để khỏi tải lại toàn bộ cây (xem applyTreeChanges).
  */

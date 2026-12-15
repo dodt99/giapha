@@ -4,6 +4,7 @@ import { authenticate, roleForEmail, type AppEnv, type AuthProvider } from './au
 import { createDb } from './db/client';
 import { HttpError } from './errors';
 import { adminRoutes } from './routes/admin';
+import { backupRoutes } from './routes/backups';
 import { calendarFeed, calendarLinkRoutes } from './routes/calendar';
 import { inviteRoutes } from './routes/invites';
 import { personRoutes } from './routes/persons';
@@ -66,6 +67,7 @@ export function createApp({ auth }: AppDeps) {
   api.route('/unions', unionRoutes);
   api.route('/relatives', relativeRoutes);
   api.route('/invites', inviteRoutes);
+  api.route('/backups', backupRoutes);
   api.route('/', adminRoutes);
 
   // Đăng ký cuối cùng: mọi đường dẫn /api/* chưa khai báo trả 404 dạng JSON.

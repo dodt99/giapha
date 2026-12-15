@@ -3,7 +3,9 @@ import { useState } from 'react';
 import type { CalendarLinkResponse } from '../../shared/api';
 import type { Person } from '../../shared/types';
 import { apiFetch, errorMessage } from '../api';
+import { formatDateTime } from '../format';
 import { calendarFeedUrl, googleCalendarUrl, webcalUrl } from '../gio-view';
+import { useOffline } from '../offline/network';
 import { Checkbox, Dialog } from './form';
 import { Button, Card, ErrorBox } from './ui';
 
@@ -11,10 +13,6 @@ const calendarLinkKey = ['calendar-link'] as const;
 
 const linkClass =
   'inline-flex items-center justify-center rounded-lg bg-white px-4 py-2.5 font-medium text-stone-800 ring-1 ring-inset ring-stone-300 hover:bg-stone-50';
-
-function formatTime(ms: number): string {
-  return new Date(ms).toLocaleString('vi-VN', { dateStyle: 'short', timeStyle: 'short' });
-}
 
 /**
  * Link lịch iCal riêng của người đang đăng nhập: thêm ngày giỗ vào Google
@@ -35,6 +33,7 @@ export function CalendarLinkCard({ branchHead }: { branchHead?: Person }) {
     mutationFn: () => apiFetch<CalendarLinkResponse>('/me/calendar-token', { method: 'DELETE' }),
     onSuccess: save,
   });
+  const offline = useOffline();
   const [onlyBranch, setOnlyBranch] = useState(true);
   const [copied, setCopied] = useState(false);
   const [confirm, setConfirm] = useState<'renew' | 'remove' | null>(null);
@@ -67,7 +66,9 @@ export function CalendarLinkCard({ branchHead }: { branchHead?: Person }) {
 
       {error && <ErrorBox>{errorMessage(error)}</ErrorBox>}
 
-      {link.isPending ? (
+      {link.isPending && offline ? (
+        <p className="text-stone-600">Cần có mạng để xem và tạo link lịch.</p>
+      ) : link.isPending ? (
         <p className="text-stone-500">Đang tải…</p>
       ) : !calendar ? (
         <Button onClick={() => renew.mutate()} disabled={renew.isPending}>
@@ -105,7 +106,7 @@ export function CalendarLinkCard({ branchHead }: { branchHead?: Person }) {
           </div>
           <p className="text-sm text-stone-600">
             {calendar.lastUsedAt
-              ? `Ứng dụng lịch tải lịch lần gần nhất lúc ${formatTime(calendar.lastUsedAt)}.`
+              ? `Ứng dụng lịch tải lịch lần gần nhất lúc ${formatDateTime(calendar.lastUsedAt)}.`
               : 'Chưa có ứng dụng lịch nào tải link này.'}{' '}
             Link này là của riêng bạn, ai có link đều xem được tên và ngày giỗ, nên đừng chia sẻ công khai.
           </p>

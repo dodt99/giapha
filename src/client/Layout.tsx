@@ -2,36 +2,40 @@ import { useQueryClient } from '@tanstack/react-query';
 import { useState } from 'react';
 import { Link, NavLink, Outlet, useMatches } from 'react-router';
 import { errorMessage } from './api';
-import { CurrentUserContext, signOut, useMe, type CurrentUser } from './auth';
+import { CurrentUserContext, meQueryKey, signOut, useMe, type CurrentUser } from './auth';
 import { Button, CenteredPage, ErrorBox, Loading } from './components/ui';
+import { formatDateTime } from './format';
+import { useOffline } from './offline/network';
 import { LoginPage } from './pages/LoginPage';
 import { NotInvitedPage } from './pages/NotInvitedPage';
+import { treeQueryKey, useTree } from './queries';
 
-/** Khung chung: chỉ hiện nội dung khi đã đăng nhập và được mời. */
 /** Trang chiếm trọn phần dưới thanh trên cùng (phả đồ): khai báo `handle: { fullBleed: true }` ở route. */
 function useFullBleed(): boolean {
   return useMatches().some((m) => (m.handle as { fullBleed?: boolean } | undefined)?.fullBleed);
 }
 
+/** Khung chung: chỉ hiện nội dung khi đã đăng nhập và được mời. */
 export function Layout() {
   const me = useMe();
   const fullBleed = useFullBleed();
 
-  if (me.isPending) {
+  // Có dữ liệu (kể cả bản lưu offline) thì dùng luôn, dù lần hỏi lại máy chủ vừa lỗi mạng
+  if (!me.data) {
+    if (me.isError) {
+      return (
+        <CenteredPage>
+          <ErrorBox>{errorMessage(me.error)}</ErrorBox>
+          <div className="flex justify-center">
+            <Button onClick={() => me.refetch()}>Thử lại</Button>
+          </div>
+        </CenteredPage>
+      );
+    }
     return (
       <CenteredPage>
         <div className="flex justify-center">
           <Loading />
-        </div>
-      </CenteredPage>
-    );
-  }
-  if (me.isError) {
-    return (
-      <CenteredPage>
-        <ErrorBox>{errorMessage(me.error)}</ErrorBox>
-        <div className="flex justify-center">
-          <Button onClick={() => me.refetch()}>Thử lại</Button>
         </div>
       </CenteredPage>
     );
@@ -46,11 +50,39 @@ export function Layout() {
     <CurrentUserContext value={current}>
       <div className={`bg-brand-50 text-stone-900 ${fullBleed ? 'flex h-dvh flex-col' : 'min-h-dvh'}`}>
         <Header user={current} />
+        <OfflineBanner isAdmin={current.role === 'admin'} />
         <main className={fullBleed ? 'flex min-h-0 flex-1 flex-col' : 'mx-auto max-w-5xl px-4 py-6'}>
           <Outlet />
         </main>
       </div>
     </CurrentUserContext>
+  );
+}
+
+/** Dòng báo khi không có mạng: đang xem bản lưu lúc nào, chưa sửa được dữ liệu. */
+function OfflineBanner({ isAdmin }: { isAdmin: boolean }) {
+  const offline = useOffline();
+  const queryClient = useQueryClient();
+  const tree = useTree();
+  if (!offline) return null;
+
+  const retry = () => {
+    void queryClient.refetchQueries({ queryKey: meQueryKey });
+    void queryClient.refetchQueries({ queryKey: treeQueryKey });
+  };
+  return (
+    <div role="status" className="border-b border-amber-200 bg-amber-100 text-amber-950">
+      <div className="mx-auto flex max-w-5xl flex-wrap items-center gap-x-3 gap-y-1 px-4 py-2 text-sm">
+        <span className="font-medium">Không có mạng.</span>
+        <span>
+          {tree.data ? `Đang xem bản lưu lúc ${formatDateTime(tree.dataUpdatedAt)}.` : 'Chưa có bản lưu trên máy này.'}
+          {isAdmin && ' Chưa sửa được dữ liệu cho tới khi có mạng lại.'}
+        </span>
+        <button type="button" onClick={retry} className="ml-auto rounded px-2 py-0.5 underline hover:bg-amber-200">
+          Thử lại
+        </button>
+      </div>
+    </div>
   );
 }
 

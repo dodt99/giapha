@@ -3,12 +3,17 @@ import { Link } from 'react-router';
 import { lifeSpan, type TreeIndex } from '../../shared/tree-index';
 import type { Person } from '../../shared/types';
 import { errorMessage } from '../api';
+import { useOffline } from '../offline/network';
 import { useTreeIndex } from '../queries';
 import { ErrorBox, Loading } from './ui';
 
 /** Chờ tải gia phả rồi mới hiện nội dung. */
 export function TreeGate({ children }: { children: (index: TreeIndex) => ReactNode }) {
   const { index, isPending, error } = useTreeIndex();
+  const offline = useOffline();
+  if (isPending && offline) {
+    return <ErrorBox>Máy này chưa có bản lưu gia phả. Cần có mạng để tải lần đầu, sau đó xem được cả khi không có mạng.</ErrorBox>;
+  }
   if (isPending) return <Loading />;
   if (!index) return <ErrorBox>{errorMessage(error)}</ErrorBox>;
   return <>{children(index)}</>;

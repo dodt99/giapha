@@ -37,3 +37,11 @@ export function daysUntilText(days: number): string {
 }
 
 export const capitalize = (s: string) => s.charAt(0).toUpperCase() + s.slice(1);
+
+/** Giờ và ngày theo giờ máy, ví dụ "08:20 ngày 15/12/2026". */
+export function formatDateTime(time: number | string | Date): string {
+  const d = new Date(time);
+  const hm = d.toLocaleTimeString('vi-VN', { hour: '2-digit', minute: '2-digit' });
+  const dmy = d.toLocaleDateString('vi-VN', { day: '2-digit', month: '2-digit', year: 'numeric' });
+  return `${hm} ngày ${dmy}`;
+}

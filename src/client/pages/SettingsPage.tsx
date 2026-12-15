@@ -3,6 +3,7 @@ import type { Settings } from '../../shared/api';
 import type { TreeIndex } from '../../shared/tree-index';
 import { errorMessage } from '../api';
 import { AdminOnly } from '../components/AdminOnly';
+import { BackupCard } from '../components/BackupCard';
 import { Field, RadioList, TextInput } from '../components/form';
 import { PersonPicker } from '../components/PersonPicker';
 import { TreeGate } from '../components/tree';
@@ -12,7 +13,14 @@ import { useUpdateSettings } from '../mutations';
 export function SettingsPage() {
   return (
     <AdminOnly>
-      <TreeGate>{(index) => <SettingsForm index={index} />}</TreeGate>
+      <TreeGate>
+        {(index) => (
+          <div className="space-y-8">
+            <SettingsForm index={index} />
+            <BackupCard />
+          </div>
+        )}
+      </TreeGate>
     </AdminOnly>
   );
 }

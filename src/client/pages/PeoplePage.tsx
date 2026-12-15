@@ -2,7 +2,7 @@ import { useMemo, useState } from 'react';
 import { Link, useLocation } from 'react-router';
 import { searchByText } from '../../shared/search';
 import { comparePersons, lifeSpan, type TreeIndex } from '../../shared/tree-index';
-import { useCurrentUser } from '../auth';
+import { useCanEdit } from '../auth';
 import { Segmented, TextInput } from '../components/form';
 import { Badge, GenderDot, TreeGate } from '../components/tree';
 import { Card, Notice } from '../components/ui';
@@ -16,7 +16,7 @@ export function PeoplePage() {
 }
 
 function PeopleList({ index }: { index: TreeIndex }) {
-  const user = useCurrentUser();
+  const canEdit = useCanEdit();
   const flash = (useLocation().state as { flash?: string } | null)?.flash;
   const [query, setQuery] = useState('');
   const [filter, setFilter] = useState<Filter>('all');
@@ -35,7 +35,7 @@ function PeopleList({ index }: { index: TreeIndex }) {
         <h1 className="text-2xl font-bold text-brand-900">
           Danh sách người <span className="text-lg font-normal text-stone-500">({index.tree.persons.length})</span>
         </h1>
-        {user.role === 'admin' && (
+        {canEdit && (
           <Link
             to="/nguoi/moi"
             className="rounded-lg bg-brand-700 px-4 py-2.5 font-medium text-white hover:bg-brand-800"
@@ -75,7 +75,7 @@ function PeopleList({ index }: { index: TreeIndex }) {
       {!index.root && index.tree.persons.length > 0 && (
         <p className="text-stone-600">
           Chưa chọn thủy tổ nên chưa tính được đời.{' '}
-          {user.role === 'admin' && (
+          {canEdit && (
             <Link to="/cai-dat" className="text-brand-800 underline">
               Chọn thủy tổ
             </Link>

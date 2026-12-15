@@ -1,7 +1,7 @@
 import { useEffect, type ReactNode } from 'react';
 import { Link } from 'react-router';
 import { biologicalParentsOf, lifeSpan, type TreeIndex } from '../../shared/tree-index';
-import { useCurrentUser } from '../auth';
+import { useCanEdit } from '../auth';
 import { capitalize, daysUntilText, formatSolar, gioAnchorText, gioInfo, weekdayOf } from '../format';
 import { withReturn } from '../return-to';
 
@@ -36,7 +36,7 @@ export function PersonSheet({
   /** Nút thêm (ví dụ "Tới nhánh của người này"). */
   children?: ReactNode;
 }) {
-  const isAdmin = useCurrentUser().role === 'admin';
+  const isAdmin = useCanEdit();
 
   useEffect(() => {
     const onKey = (e: KeyboardEvent) => {

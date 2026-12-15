@@ -1,7 +1,7 @@
 import { useCallback, useEffect, useMemo, useState, type ReactNode } from 'react';
 import { Link, useLocation } from 'react-router';
 import type { TreeIndex } from '../../shared/tree-index';
-import { useCurrentUser } from '../auth';
+import { useCanEdit } from '../auth';
 import { ChartSearch } from '../chart/ChartSearch';
 import { ChartView } from '../chart/ChartView';
 import { layoutChart } from '../chart/layout';
@@ -16,7 +16,7 @@ export function TreePage() {
 }
 
 function ClanChart({ index }: { index: TreeIndex }) {
-  const isAdmin = useCurrentUser().role === 'admin';
+  const isAdmin = useCanEdit();
   const location = useLocation();
   const [view, setView] = useState<ClanViewState>(loadClanView);
   useEffect(() => saveClanView(view), [view]);

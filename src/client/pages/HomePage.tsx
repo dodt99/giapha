@@ -3,7 +3,7 @@ import { Link } from 'react-router';
 import { gioEntriesBetween } from '../../shared/gio-list';
 import { addDays } from '../../shared/lunar';
 import type { TreeIndex } from '../../shared/tree-index';
-import { useCurrentUser } from '../auth';
+import { useCanEdit, useCurrentUser } from '../auth';
 import { GioDayList } from '../components/GioList';
 import { PersonLink, TreeGate } from '../components/tree';
 import { Card } from '../components/ui';
@@ -61,6 +61,7 @@ const secondaryLink =
 
 function Home({ index }: { index: TreeIndex }) {
   const isAdmin = useCurrentUser().role === 'admin';
+  const canEdit = useCanEdit();
   const { persons, unions, settings } = index.tree;
   const generations = persons.map((p) => index.generation(p.id)).filter((g): g is number => g !== undefined);
   const deepest = generations.length ? Math.max(...generations) : null;
@@ -101,7 +102,7 @@ function Home({ index }: { index: TreeIndex }) {
         <Link to="/nguoi" className={index.root ? secondaryLink : primaryLink}>
           Xem danh sách người
         </Link>
-        {isAdmin && (
+        {canEdit && (
           <Link to="/nguoi/moi" className={secondaryLink}>
             Thêm người
           </Link>
@@ -113,7 +114,7 @@ function Home({ index }: { index: TreeIndex }) {
         <Stat label="Số cặp vợ chồng" value={unions.filter((u) => u.partner2Id !== null).length} />
         <Stat label="Số đời" value={deepest ?? '–'} />
       </div>
-      {isAdmin && !index.root && (
+      {canEdit && !index.root && (
         <p className="text-stone-700">
           Chưa chọn thủy tổ nên chưa tính được đời.{' '}
           <Link to="/cai-dat" className="text-brand-800 underline">
@@ -121,7 +122,7 @@ function Home({ index }: { index: TreeIndex }) {
           </Link>
         </p>
       )}
-      {isAdmin && unlinked > 0 && (
+      {canEdit && unlinked > 0 && (
         <p className="text-stone-700">
           Có {unlinked} người chưa nối được với thủy tổ.{' '}
           <Link to="/nguoi" className="text-brand-800 underline">

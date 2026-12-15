@@ -1,16 +1,31 @@
-import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query';
+import { queryOptions, useMutation, useQuery, useQueryClient } from '@tanstack/react-query';
 import { useMemo } from 'react';
-import type { InviteList, MutationResult, TreeData } from '../shared/api';
+import { treeEtag, type InviteList, type MutationResult, type TreeData } from '../shared/api';
 import { applyTreeChanges } from '../shared/tree-changes';
 import { buildTreeIndex } from '../shared/tree-index';
-import { apiFetch, type ApiRequest } from './api';
+import { apiFetch, apiFetchIfChanged, type ApiRequest } from './api';
 
 export const treeQueryKey = ['tree'] as const;
 export const invitesQueryKey = ['invites'] as const;
 
-/** Toàn bộ gia phả. Trình duyệt tự hỏi lại bằng ETag nên tải lại rất nhẹ khi dữ liệu chưa đổi. */
+/**
+ * Toàn bộ gia phả. Đã có bản trong máy (kể cả bản lưu offline) thì hỏi lại máy chủ
+ * bằng phiên bản (If-None-Match): chưa có gì mới thì máy chủ chỉ trả 304.
+ */
+export const treeQuery = queryOptions({
+  queryKey: treeQueryKey,
+  queryFn: async ({ client }): Promise<TreeData> => {
+    const current = client.getQueryData<TreeData>(treeQueryKey);
+    const fresh = await apiFetchIfChanged<TreeData>('/tree', current && treeEtag(current.version));
+    if (fresh) return fresh;
+    if (!current) throw new Error('Máy chủ trả 304 khi chưa có dữ liệu');
+    return current;
+  },
+  staleTime: 60_000,
+});
+
 export function useTree() {
-  return useQuery({ queryKey: treeQueryKey, queryFn: () => apiFetch<TreeData>('/tree'), staleTime: 60_000 });
+  return useQuery(treeQuery);
 }
 
 /** Gia phả kèm chỉ mục tra cứu (vợ/chồng, con, cha mẹ, đời…), tính lại khi dữ liệu đổi. */
