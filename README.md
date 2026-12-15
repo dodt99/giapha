@@ -2,11 +2,11 @@
 
 Ứng dụng web (PWA) ghi chép và xem gia phả của một dòng họ: phả đồ tương tác, ngày giỗ theo âm lịch Việt Nam, xem được khi mất mạng. Chạy trên Cloudflare Workers + D1, gói miễn phí.
 
-Thiết kế chi tiết: [docs/design.md](docs/design.md).
+Thiết kế chi tiết: [docs/design.md](docs/design.md). Đưa lên mạng: [docs/huong-dan-trien-khai.md](docs/huong-dan-trien-khai.md).
 
 ## Yêu cầu
 
-- Node.js 22 trở lên
+- Node.js 22.18 trở lên (chạy thẳng được các script `.ts` trong `scripts/`)
 - npm 11 khi thêm hoặc nâng cấp gói (npm 10 có lỗi phân giải peer dependency với bộ gói này; `npm ci` từ `package-lock.json` vẫn chạy được trên npm 10)
 
 ## Chạy trên máy
@@ -84,19 +84,23 @@ src/shared/   code dùng chung: âm lịch, ngày giỗ, ngày tháng linh hoạ
               chỉ mục quan hệ (cha mẹ, anh chị em, nhãn "Vợ cả"…), áp thay đổi vào cây
 migrations/   migration SQL cho D1
 public/icons/ icon khi cài app lên điện thoại
-scripts/      restore-backup.ts: đổi file sao lưu JSON thành SQL để nạp lại vào D1
+scripts/      restore-backup.ts: đổi file sao lưu JSON thành SQL để nạp lại vào D1;
+              check-deploy.ts: kiểm tra wrangler.jsonc trước khi deploy
 ```
 
-## Triển khai lên Cloudflare (sơ bộ)
+## Triển khai lên Cloudflare
 
-1. `npx wrangler login`
-2. `npx wrangler d1 create giapha`, chép `database_id` vào `wrangler.jsonc`
-3. `npx wrangler r2 bucket create giapha-backups` (kho chứa bản sao lưu; không dùng thì xem mục dưới)
-4. `npm run db:migrate:remote`
-5. Khai báo 4 secret đăng nhập bằng `npx wrangler secret put …` (xem [hướng dẫn](docs/huong-dan-dang-nhap-google.md#chạy-thật-trên-cloudflare))
-6. `npm run deploy` (đăng ký luôn lịch sao lưu hằng tuần trong `triggers.crons`)
+Hướng dẫn từng bước, kể cả tạo đăng nhập Google, admin đầu tiên, mời người, cập nhật và xử lý lỗi: [docs/huong-dan-trien-khai.md](docs/huong-dan-trien-khai.md). Tóm tắt:
 
-Hướng dẫn đầy đủ (tên miền riêng, tạo admin đầu tiên) sẽ bổ sung ở bước triển khai.
+```sh
+npx wrangler login
+npx wrangler d1 create giapha --location apac        # chép database_id vào wrangler.jsonc
+npx wrangler r2 bucket create giapha-backups --location apac
+npm run deploy                                       # kiểm tra cấu hình, build, tạo bảng, deploy
+npx wrangler secret put ADMIN_EMAIL                  # và GOOGLE_CLIENT_ID, GOOGLE_CLIENT_SECRET, BETTER_AUTH_SECRET
+```
+
+Kiểm tra: `https://giapha.<subdomain>.workers.dev/api/health` trả `"ok":true`. Cập nhật bản mới: `git pull && npm ci && npm run deploy`.
 
 ## Sao lưu và khôi phục
 

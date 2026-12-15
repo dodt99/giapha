@@ -28,6 +28,6 @@ export interface AuthProvider {
   handle(c: Context<AppEnv>): Promise<Response>;
   /** Tài khoản của phiên hiện tại, null nếu chưa đăng nhập. */
   getSessionUser(c: Context<AppEnv>): Promise<SessionUser | null>;
-  /** Đã cấu hình đủ để đăng nhập chưa. */
-  isConfigured(env: Env): boolean;
+  /** Tên các secret còn thiếu để đăng nhập được (rỗng là đủ). */
+  missingConfig(env: Env): string[];
 }

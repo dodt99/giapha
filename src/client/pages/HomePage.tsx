@@ -72,8 +72,35 @@ function Home({ index }: { index: TreeIndex }) {
       <section className="space-y-5">
         <h1 className="text-2xl font-bold text-brand-900">{settings.clanName || 'Gia phả dòng họ'}</h1>
         {isAdmin ? (
-          <Card className="space-y-3">
-            <p>Gia phả chưa có ai. Hãy bắt đầu bằng thủy tổ (người đứng đầu, đời 1), rồi thêm dần vợ/chồng và con cháu từ hồ sơ của từng người.</p>
+          <Card className="space-y-4">
+            <div>
+              <h2 className="text-lg font-semibold text-brand-900">Bắt đầu</h2>
+              <p className="mt-1 text-stone-700">Gia phả chưa có ai. Vài việc nên làm trước:</p>
+            </div>
+            <ol className="list-decimal space-y-2 pl-5 text-stone-800">
+              <li>
+                <Link to="/cai-dat" className="font-medium text-brand-800 underline">
+                  Đặt tên dòng họ
+                </Link>{' '}
+                và chọn mốc âm lịch (miền Bắc hay miền Nam trước năm 1976) trong Cài đặt.
+              </li>
+              <li>
+                <Link to="/nguoi/moi?thuy-to=1" className="font-medium text-brand-800 underline">
+                  Thêm thủy tổ
+                </Link>{' '}
+                (người đứng đầu, đời 1), rồi thêm dần vợ/chồng và con cháu từ hồ sơ của từng người.
+              </li>
+              <li>
+                <Link to="/nguoi-dung" className="font-medium text-brand-800 underline">
+                  Mời người trong họ
+                </Link>{' '}
+                bằng email Google của từng người; ai cùng nhập liệu thì cho quyền Quản trị.
+              </li>
+              <li>
+                Cài app lên điện thoại: Android mở menu ⋮ → <span className="font-medium">Cài đặt ứng dụng</span>; iPhone
+                bấm Chia sẻ → <span className="font-medium">Thêm vào MH chính</span>.
+              </li>
+            </ol>
             <Link to="/nguoi/moi?thuy-to=1" className={primaryLink}>
               Thêm thủy tổ
             </Link>

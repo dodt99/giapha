@@ -8,10 +8,11 @@ import { HttpError } from '../errors';
 import { roleForEmail } from './roles';
 import type { AppEnv, AuthProvider } from './types';
 
-const REQUIRED_SECRETS = ['BETTER_AUTH_SECRET', 'GOOGLE_CLIENT_ID', 'GOOGLE_CLIENT_SECRET'] as const;
+/** ADMIN_EMAIL cũng bắt buộc: thiếu thì không ai là admin, không ai mời được ai. */
+const REQUIRED_SECRETS = ['BETTER_AUTH_SECRET', 'GOOGLE_CLIENT_ID', 'GOOGLE_CLIENT_SECRET', 'ADMIN_EMAIL'] as const;
 
 export function missingAuthConfig(env: Env): string[] {
-  return REQUIRED_SECRETS.filter((key) => !env[key]);
+  return REQUIRED_SECRETS.filter((key) => !env[key]?.trim());
 }
 
 /** Mã lỗi khi email chưa được mời; trang đăng nhập nhận qua ?error=not_invited. */
@@ -74,12 +75,12 @@ export function createAuth(env: Env, db: Db, baseURL: string) {
 const originOf = (c: Context<AppEnv>) => new URL(c.req.url).origin;
 
 export const betterAuthProvider: AuthProvider = {
-  isConfigured: (env) => missingAuthConfig(env).length === 0,
+  missingConfig: missingAuthConfig,
 
   async handle(c) {
     const missing = missingAuthConfig(c.env);
     if (missing.length > 0) {
-      throw new HttpError(500, `Chưa cấu hình đăng nhập Google (thiếu ${missing.join(', ')})`);
+      throw new HttpError(500, `Chưa cấu hình đăng nhập (thiếu ${missing.join(', ')}). Xem docs/huong-dan-trien-khai.md`);
     }
     return createAuth(c.env, c.var.db, originOf(c)).handler(c.req.raw);
   },

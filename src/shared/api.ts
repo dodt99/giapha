@@ -291,6 +291,18 @@ export interface BackupRunResult {
   backup: BackupInfo;
 }
 
+/** GET /api/health: kiểm tra nhanh sau khi triển khai (không cần đăng nhập). */
+export interface HealthResponse {
+  /** Sẵn sàng dùng: database đã tạo bảng và đã khai báo đủ secret. */
+  ok: boolean;
+  /** not-migrated: chưa chạy migration (npm run db:migrate:remote). */
+  database: 'ok' | 'not-migrated' | 'error';
+  /** Tên các secret còn thiếu (wrangler secret put …). */
+  missingSecrets: string[];
+  /** Đã gắn kho R2 cho sao lưu hằng tuần. */
+  backups: boolean;
+}
+
 /** ETag của /api/tree theo phiên bản dữ liệu; giao diện gửi lại trong If-None-Match. */
 export const treeEtag = (version: number): string => `"v${version}"`;
 

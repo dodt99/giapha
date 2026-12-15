@@ -17,7 +17,7 @@ export const VIEWER_EMAIL = 'viewer@example.com';
  * vẫn tính thật từ ADMIN_EMAIL và bảng invites.
  */
 const testAuth: AuthProvider = {
-  isConfigured: () => true,
+  missingConfig: () => [],
   handle: async (c) => c.json({ error: 'không dùng trong test' }, 404),
   getSessionUser: async (c) => {
     const email = c.req.header('x-test-email');

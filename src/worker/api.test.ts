@@ -1,12 +1,28 @@
-import { exports } from 'cloudflare:workers';
+import { env, exports } from 'cloudflare:workers';
 import { describe, expect, it } from 'vitest';
+import { missingAuthConfig } from './auth/better-auth';
 import { call, expectJson } from './test/helpers';
 
 describe('Worker', () => {
   it('GET /api/health trả về ok khi D1 hoạt động (không cần đăng nhập)', async () => {
     const res = await exports.default.fetch('http://localhost/api/health');
     expect(res.status).toBe(200);
-    expect(await res.json()).toEqual({ ok: true, authConfigured: true });
+    expect(await res.json()).toEqual({ ok: true, database: 'ok', missingSecrets: [], backups: true });
+  });
+
+  it('GET /api/health báo chưa chạy migration', async () => {
+    await env.DB.prepare('DROP TABLE meta').run();
+    const res = await exports.default.fetch('http://localhost/api/health');
+    expect(res.status).toBe(503);
+    expect(await res.json()).toMatchObject({ ok: false, database: 'not-migrated' });
+  });
+
+  it('thiếu secret nào thì báo tên secret đó (ADMIN_EMAIL cũng bắt buộc)', () => {
+    expect(missingAuthConfig(env)).toEqual([]);
+    expect(missingAuthConfig({ ...env, ADMIN_EMAIL: ' ', GOOGLE_CLIENT_SECRET: '' })).toEqual([
+      'GOOGLE_CLIENT_SECRET',
+      'ADMIN_EMAIL',
+    ]);
   });
 
   it('chưa có cookie đăng nhập → API dữ liệu trả 401', async () => {

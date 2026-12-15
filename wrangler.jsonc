@@ -4,6 +4,8 @@
   "main": "src/worker/index.ts",
   "compatibility_date": "2026-11-01",
   "compatibility_flags": ["nodejs_compat"],
+  // Địa chỉ app: https://giapha.<subdomain-của-tài-khoản>.workers.dev (đổi "name" thì địa chỉ đổi theo)
+  "workers_dev": true,
   "assets": {
     // SPA: mọi đường dẫn không phải file tĩnh trả về index.html
     "not_found_handling": "single-page-application",
@@ -14,7 +16,8 @@
     {
       "binding": "DB",
       "database_name": "giapha",
-      // Thay bằng id thật sau khi chạy `npx wrangler d1 create giapha` (xem README)
+      // Thay bằng id thật sau khi chạy `npx wrangler d1 create giapha --location apac`
+      // (xem docs/huong-dan-trien-khai.md). `npm run deploy` dừng lại nếu còn để số 0.
       "database_id": "00000000-0000-0000-0000-000000000000",
       "migrations_dir": "migrations"
     }

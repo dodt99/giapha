@@ -247,7 +247,9 @@ Có hai trang: `/pha-do` (phả đồ dòng họ) và `/pha-do/:id` (phả đồ
 - Mọi đường dẫn `/api/*` đều bắt buộc đăng nhập, trừ `/api/health`, `/api/me` và `/api/auth/*`; các thao tác ghi kiểm tra quyền admin. Cookie HttpOnly, SameSite=Lax, phiên 30 ngày (tự gia hạn mỗi ngày khi còn dùng); Better Auth kiểm tra Origin với request có cookie để chống CSRF.
 - Admin gốc được khai báo qua biến môi trường `ADMIN_EMAIL`: luôn là admin, không sửa hay xóa được từ giao diện. Admin không tự hạ quyền hay tự xóa mình được.
 - Lời mời được ghi nhật ký (`audit_log`, entity `invite`) nhưng không tăng `data_version`, vì không đổi dữ liệu gia phả.
-- Trong Worker, Better Auth được tạo cho từng request (cần `env` và D1 của request), `baseURL` lấy theo địa chỉ request nên chạy được cả `localhost` lẫn `*.workers.dev` mà không cần cấu hình thêm.
+- Trong Worker, Better Auth được tạo cho từng request (cần `env` và D1 của request), `baseURL` lấy theo địa chỉ request nên chạy được cả `localhost` lẫn `*.workers.dev` (và tên miền riêng sau này) mà không cần cấu hình thêm.
+- Bốn secret bắt buộc: `BETTER_AUTH_SECRET`, `GOOGLE_CLIENT_ID`, `GOOGLE_CLIENT_SECRET`, `ADMIN_EMAIL`. Thiếu `ADMIN_EMAIL` thì không ai là admin, nên cũng tính là chưa cấu hình xong: đăng nhập báo "Chưa cấu hình đăng nhập (thiếu …)".
+- Header bảo mật cho trang và file tĩnh (`public/_headers`): Content-Security-Policy chỉ cho tải từ chính app (thêm ảnh đại diện `*.googleusercontent.com`), `frame-ancestors 'none'` và `X-Frame-Options: DENY` chống nhúng vào trang khác, `nosniff`, `Referrer-Policy`, `Permissions-Policy` tắt camera, micro, vị trí.
 
 ## 7. API (phác thảo)
 
@@ -264,6 +266,7 @@ PATCH  /api/unions/:id/children/:childId  admin: đổi loại con (ruột/nuôi
 DELETE /api/unions/:id/children/:childId  admin
 POST   /api/relatives                     admin: thêm vợ/chồng, con hoặc cha/mẹ cho một người, trong một lần ghi
 PATCH  /api/settings                      admin
+GET    /api/health                        không cần đăng nhập: { ok, database: ok|not-migrated|error, missingSecrets, backups }; 503 nếu chưa sẵn sàng
 GET    /api/me                            người đang đăng nhập và vai trò ({ user: null } nếu chưa đăng nhập)
 GET    /api/invites                       admin: { ownerEmail, invites }
 POST   /api/invites                       admin: { email, role }
@@ -380,7 +383,7 @@ giapha/
 │   │                sao lưu (services/backup.ts, scheduled.ts), sinh SQL khôi phục (restore-sql.ts)
 │   └── shared/      types, zod schemas, FlexDate, lunar/, gio.ts, gio-list.ts, generation.ts
 ├── public/icons/    icon PWA
-├── scripts/         restore-backup.ts: file sao lưu JSON → SQL cho D1
+├── scripts/         restore-backup.ts: file sao lưu JSON → SQL cho D1; check-deploy.ts: kiểm tra wrangler.jsonc trước khi deploy
 ├── migrations/      D1 SQL migrations
 ├── tests/e2e/       Playwright
 ├── docs/design.md
@@ -426,7 +429,7 @@ giapha/
 6. **Phả đồ:** cách xem theo dòng họ (có công tắc dòng nam, thu gọn nhánh, tìm kiếm), rồi cách xem quanh một người.
 7. **Ngày giỗ:** trang giỗ sắp tới, link lịch iCal.
 8. **PWA và sao lưu:** xem offline, cron sao lưu ra R2, xuất JSON.
-9. **Triển khai:** hướng dẫn deploy lên Cloudflare, tạo admin đầu tiên.
+9. **Triển khai:** hướng dẫn deploy lên Cloudflare, tạo admin đầu tiên ([huong-dan-trien-khai.md](huong-dan-trien-khai.md)). `npm run deploy` kiểm tra `wrangler.jsonc` (còn để `database_id` toàn số 0 thì dừng), build, chạy migration lên D1 rồi deploy; `/api/health` cho biết còn thiếu gì; trang chủ của admin khi chưa có dữ liệu hiện mục **Bắt đầu**.
 
 ## 13. Rủi ro và câu hỏi còn mở
 

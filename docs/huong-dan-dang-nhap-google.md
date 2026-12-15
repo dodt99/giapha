@@ -80,7 +80,7 @@ npx wrangler secret put ADMIN_EMAIL
 
 Nên dùng `BETTER_AUTH_SECRET` khác nhau cho máy và cho bản chạy thật. Đổi `BETTER_AUTH_SECRET` thì mọi người bị đăng xuất, phải đăng nhập lại.
 
-Kiểm tra: mở `https://giapha.<tên-tài-khoản>.workers.dev/api/health`, thấy `"authConfigured":true` là đã đủ cấu hình.
+Kiểm tra: mở `https://giapha.<tên-tài-khoản>.workers.dev/api/health`, thấy `"ok":true` là đã đủ cấu hình; còn thiếu secret nào thì tên secret đó nằm trong `"missingSecrets"`.
 
 ## 6. Đăng nhập lần đầu và mời người xem
 
@@ -99,5 +99,5 @@ Bỏ mời một người thì người đó mất quyền xem ngay, kể cả k
 | Google báo `Error 400: redirect_uri_mismatch` | Địa chỉ ở mục *Authorized redirect URIs* phải khớp từng ký tự: đúng `http`/`https`, đúng cổng `5173`, có `/api/auth/callback/google`, không có dấu `/` ở cuối |
 | Google báo `Access blocked` hoặc `access_denied` với người không phải admin | App còn ở chế độ *Testing*: làm lại bước 3.5 (Publish app) |
 | App báo "Email Google này chưa được mời" | Email chưa có trong trang **Người dùng**. Lưu ý một người có thể có nhiều tài khoản Google; phải mời đúng email họ dùng |
-| App báo "Chưa cấu hình đăng nhập Google (thiếu …)" | Thiếu giá trị nào thì khai báo giá trị đó (bước 5) |
+| App báo "Chưa cấu hình đăng nhập (thiếu …)" | Thiếu giá trị nào thì khai báo giá trị đó (bước 5) |
 | Người lớn tuổi không có tài khoản Google | Tạo giúp họ một tài khoản Gmail. Đăng nhập bằng mã gửi qua email cần tên miền riêng (khoảng 10 USD/năm), sẽ làm sau |

@@ -1,5 +1,5 @@
 import { Hono } from 'hono';
-import type { ApiError, MeResponse } from '../shared/api';
+import type { ApiError, HealthResponse, MeResponse } from '../shared/api';
 import { authenticate, roleForEmail, type AppEnv, type AuthProvider } from './auth';
 import { createDb } from './db/client';
 import { HttpError } from './errors';
@@ -39,10 +39,20 @@ export function createApp({ auth }: AppDeps) {
 
   // ----- Không cần đăng nhập -----
 
-  /** Kiểm tra Worker, D1 và cấu hình đăng nhập. */
+  /** Kiểm tra sau khi triển khai: D1 đã có bảng chưa, đã khai báo đủ secret chưa, có kho sao lưu không. */
   api.get('/health', async (c) => {
-    const row = await c.env.DB.prepare('SELECT 1 AS ok').first<{ ok: number }>();
-    return c.json({ ok: row?.ok === 1, authConfigured: auth.isConfigured(c.env) });
+    c.header('Cache-Control', 'no-store');
+    let database: HealthResponse['database'] = 'ok';
+    try {
+      await c.env.DB.prepare('SELECT data_version FROM meta WHERE id = 1').first();
+    } catch (err) {
+      database = /no such table/i.test(String(err)) ? 'not-migrated' : 'error';
+      if (database === 'error') console.error(err);
+    }
+    const missingSecrets = auth.missingConfig(c.env);
+    const ok = database === 'ok' && missingSecrets.length === 0;
+    const body: HealthResponse = { ok, database, missingSecrets, backups: Boolean((c.env as Partial<Env>).BACKUPS) };
+    return c.json(body, ok ? 200 : 503);
   });
 
   /** Đăng nhập Google, callback, đăng xuất… do Better Auth xử lý. */
