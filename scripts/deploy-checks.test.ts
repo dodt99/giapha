@@ -34,7 +34,8 @@ describe('deployProblems', () => {
     expect(deployProblems('{}')[0]).toMatch(/binding "DB"/);
   });
 
-  it('wrangler.jsonc trong repo còn để trống database_id (mỗi người tự tạo database của mình)', () => {
-    expect(deployProblems(readFileSync('wrangler.jsonc', 'utf8'))).toHaveLength(1);
+  it('wrangler.jsonc trong repo đọc được và có binding DB (database_id có thể đã điền hoặc chưa)', () => {
+    const problems = deployProblems(readFileSync('wrangler.jsonc', 'utf8'));
+    expect(problems.filter((p) => !/database_id/.test(p))).toEqual([]);
   });
 });
