@@ -18,7 +18,7 @@
       "database_name": "giapha",
       // Thay bằng id thật sau khi chạy `npx wrangler d1 create giapha --location apac`
       // (xem docs/huong-dan-trien-khai.md). `npm run deploy` dừng lại nếu còn để số 0.
-      "database_id": "00000000-0000-0000-0000-000000000000",
+      "database_id": "abdb63e5-99e4-42c8-9dc6-c21f9bd1a2b1",
       "migrations_dir": "migrations"
     }
   ],
