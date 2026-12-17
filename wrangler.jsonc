@@ -27,5 +27,8 @@
     // Bỏ hẳn mục này thì lịch đã đăng ký trên Cloudflare vẫn còn.
     "crons": []
   },
-  "observability": { "enabled": true }
+  "observability": { "enabled": true },
+  // Tải source map lên cùng Worker: lỗi trong tab Logs chỉ đúng file và dòng TypeScript gốc trong src/worker/.
+  // (Plugin Vite đã tự bật khi observability bật; ghi rõ ở đây để không phụ thuộc vào mặc định đó.)
+  "upload_source_maps": true
 }
