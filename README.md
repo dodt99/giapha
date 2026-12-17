@@ -38,7 +38,7 @@ Lấy Google Client ID/Secret: xem [docs/huong-dan-dang-nhap-google.md](docs/huo
 | `/ngay-gio` | Ngày giỗ trong 30, 90 ngày tới hoặc theo tháng, lọc theo chi; tạo link lịch để thêm vào Google Calendar, lịch iPhone |
 | `/cal/<token>.ics` | Lịch ngày giỗ cho ứng dụng lịch (không cần đăng nhập; mỗi người có link riêng, đổi hoặc tắt được) |
 | `/nguoi/:id/them/vo-chong` · `con` · `cha-me` | Thêm người thân (người mới hoặc chọn người đã có) |
-| `/cai-dat` | Tên dòng họ, thủy tổ, quy tắc giỗ |
+| `/cai-dat` | Tên dòng họ, thủy tổ, quy tắc giỗ; tải toàn bộ dữ liệu về máy (JSON) |
 | `/nguoi-dung` | Mời người xem, phân quyền |
 
 Các nút thêm, sửa, xóa chỉ hiện với admin. Trên phả đồ, bấm vào một ô để xem nhanh thông tin; admin thêm vợ/chồng, con, cha mẹ ngay từ đó và được đưa về đúng chỗ trên phả đồ sau khi lưu.

@@ -306,7 +306,7 @@ Bảng `calendar_tokens` (`token` khóa chính, `email` duy nhất, `created_at`
 | `/ngay-gio?xem=30\|90\|thang&thang=&chi=` | Ngày giỗ (§5.3): giỗ sắp tới, lịch tháng, lọc theo chi, link lịch iCal |
 | `/nguoi/moi`, `/nguoi/:id/sua` | Thêm, sửa một người (admin) |
 | `/nguoi/:id/them/vo-chong`, `…/con`, `…/cha-me` | Thêm người thân: nhập người mới hoặc chọn người đã có (admin). Mở từ phả đồ thì có `?ve=<đường dẫn phả đồ>` để lưu xong quay lại đúng chỗ (chỉ nhận đường dẫn bắt đầu bằng `/pha-do`) |
-| `/cai-dat` | Tên dòng họ, thủy tổ, quy tắc giỗ, mốc đổi múi giờ âm lịch (admin) |
+| `/cai-dat` | Tên dòng họ, thủy tổ, quy tắc giỗ, mốc đổi múi giờ âm lịch, nút **Tải dữ liệu (JSON)** (admin) |
 | `/nguoi-dung` | Mời người xem, phân quyền (admin) |
 
 Người chỉ xem không thấy nút sửa nào; mở thẳng trang của admin thì được báo "Chỉ admin mới làm được việc này". Ô nhập ngày cho chọn dương lịch hoặc âm lịch, ngày/tháng/năm đều có thể bỏ trống, có "khoảng", "trước", "sau", tháng nhuận; nhập xong hiện ngay ngày quy đổi, ngày giỗ (với ngày mất), và cảnh báo nếu ngày đó không có trong lịch (ví dụ ngày 30 của tháng âm lịch chỉ có 29 ngày).
@@ -327,7 +327,7 @@ Người chỉ xem không thấy nút sửa nào; mở thẳng trang của admin
 
 ## 9. Xuất dữ liệu và khôi phục
 
-**Xuất JSON** (`GET /api/export.json`, admin; `GiaphaExport`, `formatVersion` 1): toàn bộ gia phả trong một file, dùng được để chuyển sang app khác; GEDCOM để sau MVP.
+**Xuất JSON** (nút **Tải dữ liệu (JSON)** ở trang Cài đặt, `GET /api/export.json`, admin; `GiaphaExport`, `formatVersion` 1): toàn bộ gia phả trong một file, dùng được để chuyển sang app khác; GEDCOM để sau MVP.
 
 ```jsonc
 {

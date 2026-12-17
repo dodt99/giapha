@@ -8,11 +8,19 @@ import { PersonPicker } from '../components/PersonPicker';
 import { TreeGate } from '../components/tree';
 import { Button, Card, ErrorBox, Notice } from '../components/ui';
 import { useUpdateSettings } from '../mutations';
+import { useOffline } from '../offline/network';
 
 export function SettingsPage() {
   return (
     <AdminOnly>
-      <TreeGate>{(index) => <SettingsForm index={index} />}</TreeGate>
+      <TreeGate>
+        {(index) => (
+          <div className="space-y-8">
+            <SettingsForm index={index} />
+            <ExportCard />
+          </div>
+        )}
+      </TreeGate>
     </AdminOnly>
   );
 }
@@ -113,5 +121,33 @@ function SettingsForm({ index }: { index: TreeIndex }) {
         Lưu
       </Button>
     </form>
+  );
+}
+
+/** Tải toàn bộ gia phả về máy thành một file JSON (GET /api/export.json). */
+function ExportCard() {
+  const offline = useOffline();
+  const now = new Date();
+  const pad = (n: number) => String(n).padStart(2, '0');
+  const fileName = `giapha-${now.getFullYear()}-${pad(now.getMonth() + 1)}-${pad(now.getDate())}.json`;
+  return (
+    <Card className="space-y-3">
+      <h2 className="text-lg font-semibold text-brand-900">Tải dữ liệu</h2>
+      <p className="text-stone-600">
+        Tải toàn bộ gia phả (người, hôn nhân, con cái, cài đặt) về máy thành một file JSON, để cất giữ ở nơi khác hoặc
+        chuyển sang app khác. File không chứa tài khoản, lời mời và nhật ký thay đổi.
+      </p>
+      {offline ? (
+        <p className="text-stone-600">Cần có mạng để tải dữ liệu.</p>
+      ) : (
+        <a
+          href="/api/export.json"
+          download={fileName}
+          className="inline-flex items-center justify-center rounded-lg bg-white px-4 py-2.5 font-medium text-stone-800 ring-1 ring-inset ring-stone-300 hover:bg-stone-50"
+        >
+          Tải dữ liệu (JSON)
+        </a>
+      )}
+    </Card>
   );
 }

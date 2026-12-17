@@ -190,7 +190,7 @@ Có tên miền riêng (khoảng 10 USD/năm) thì địa chỉ app dễ nhớ h
 
 ## Ngừng dùng
 
-Muốn giữ lại dữ liệu thì tải database về máy trước:
+Muốn giữ lại dữ liệu thì tải về máy trước: trang **Cài đặt** > **Tải dữ liệu (JSON)**, hoặc tải cả database bằng lệnh:
 
 ```sh
 npx wrangler d1 export giapha --remote --output giapha.sql
