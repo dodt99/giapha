@@ -7,7 +7,7 @@ describe('Worker', () => {
   it('GET /api/health trả về ok khi D1 hoạt động (không cần đăng nhập)', async () => {
     const res = await exports.default.fetch('http://localhost/api/health');
     expect(res.status).toBe(200);
-    expect(await res.json()).toEqual({ ok: true, database: 'ok', missingSecrets: [], backups: true });
+    expect(await res.json()).toEqual({ ok: true, database: 'ok', missingSecrets: [] });
   });
 
   it('GET /api/health báo chưa chạy migration', async () => {

@@ -1,10 +1,10 @@
 # Hướng dẫn triển khai lên Cloudflare
 
-Hướng dẫn này đưa app gia phả lên mạng, chạy trên gói **miễn phí** của Cloudflare (Workers + D1 + R2). Xong thì app có địa chỉ dạng `https://giapha.<tên-của-bạn>.workers.dev`, admin đăng nhập bằng Google rồi mời người trong họ.
+Hướng dẫn này đưa app gia phả lên mạng, chạy trên gói **miễn phí** của Cloudflare (Workers + D1). Xong thì app có địa chỉ dạng `https://giapha.<tên-của-bạn>.workers.dev`, admin đăng nhập bằng Google rồi mời người trong họ.
 
 - Thời gian: khoảng 45 phút cho lần đầu.
 - Cần gõ vài lệnh trong cửa sổ dòng lệnh (Terminal trên Mac, PowerShell trên Windows). Mỗi lệnh đều có ghi chú.
-- Chi phí: 0 đồng nếu dùng trong hạn mức miễn phí (xem [Hạn mức](#hạn-mức-miễn-phí)). Workers và D1 ở gói miễn phí không tự tính tiền khi vượt hạn mức, chỉ tạm ngừng phục vụ tới hôm sau. R2 tính tiền phần dùng vượt 10 GB, nhưng các bản sao lưu của app chỉ chiếm vài MB.
+- Chi phí: 0 đồng nếu dùng trong hạn mức miễn phí (xem [Hạn mức](#hạn-mức-miễn-phí)). Workers và D1 ở gói miễn phí không tự tính tiền khi vượt hạn mức, chỉ tạm ngừng phục vụ tới hôm sau.
 
 > Giao diện trang Cloudflare và Google thay đổi khá thường xuyên. Nếu tên nút hơi khác hướng dẫn, tìm mục có ý nghĩa tương tự.
 
@@ -44,7 +44,7 @@ https://giapha.ho-nguyen.workers.dev
 
 Ai có link đều thấy địa chỉ này (nhưng phải được mời mới xem được gia phả), nên chọn tên trung tính. `giapha` là tên Worker (mục `name` trong `wrangler.jsonc`).
 
-## 3. Tạo database và kho sao lưu
+## 3. Tạo database
 
 ```sh
 npx wrangler d1 create giapha --location apac
@@ -58,14 +58,6 @@ npx wrangler d1 create giapha --location apac
 
 Mở file `wrangler.jsonc`, thay `00000000-0000-0000-0000-000000000000` bằng đúng mã đó rồi lưu lại.
 
-Tạo kho R2 chứa bản sao lưu hằng tuần:
-
-```sh
-npx wrangler r2 bucket create giapha-backups --location apac
-```
-
-Cloudflare có thể yêu cầu bật R2 trong trang quản trị trước (mục **R2 Object Storage**), và có thể hỏi thêm phương thức thanh toán dù dùng trong hạn mức miễn phí. Không muốn dùng R2 thì mở `wrangler.jsonc`, xóa cả mục `"r2_buckets": [ … ]`: app vẫn chạy, chỉ không tự sao lưu (admin tự tải file JSON ở trang Cài đặt).
-
 ## 4. Deploy lần đầu
 
 ```sh
@@ -77,7 +69,7 @@ Lệnh này lần lượt:
 1. Kiểm tra `wrangler.jsonc` (còn để `database_id` toàn số 0 thì dừng và báo).
 2. Build giao diện và Worker.
 3. Tạo các bảng trong database. Wrangler hỏi có tiếp tục không: gõ `y` rồi Enter.
-4. Đưa app lên Cloudflare và đăng ký lịch sao lưu hằng tuần.
+4. Đưa app lên Cloudflare.
 
 Tài khoản chưa có subdomain `workers.dev` thì wrangler hỏi đặt tên (xem bước 2). Cuối cùng wrangler in ra địa chỉ app, ví dụ `https://giapha.ho-nguyen.workers.dev`. Mở địa chỉ đó sẽ thấy trang đăng nhập; chưa đăng nhập được vì chưa cấu hình Google (bước 5, 6).
 
@@ -111,7 +103,7 @@ Khai báo secret có hiệu lực ngay, không cần deploy lại.
 Mở `https://giapha.<tên-của-bạn>.workers.dev/api/health`:
 
 ```json
-{"ok":true,"database":"ok","missingSecrets":[],"backups":true}
+{"ok":true,"database":"ok","missingSecrets":[]}
 ```
 
 | Thấy | Nghĩa là | Cách sửa |
@@ -119,7 +111,6 @@ Mở `https://giapha.<tên-của-bạn>.workers.dev/api/health`:
 | `"ok":true` | Sẵn sàng | Sang bước 8 |
 | `"missingSecrets":["…"]` | Còn thiếu secret có tên trong danh sách | Làm lại bước 6 cho secret đó |
 | `"database":"not-migrated"` | Chưa tạo bảng | `npm run db:migrate:remote` |
-| `"backups":false` | Không gắn kho R2 | Bình thường nếu đã chọn không dùng R2 (bước 3) |
 
 ## 8. Đăng nhập lần đầu: admin gốc
 
@@ -154,11 +145,9 @@ npm run deploy
 
 Muốn thử trước trên máy: `npm run dev` (http://localhost:5173), hoặc `npm run preview` (http://localhost:4173) để thử cả phần cài app và xem khi mất mạng. Xem [README](../README.md#chạy-trên-máy).
 
-## Sao lưu và khôi phục
+## Lỡ sửa, xóa nhầm
 
-App tự sao lưu mỗi tuần vào R2 (giữ 52 bản), admin xem và tải ở trang **Cài đặt**. Cách khôi phục khi sửa, xóa nhầm: xem [README, mục Sao lưu và khôi phục](../README.md#sao-lưu-và-khôi-phục).
-
-Nên định kỳ (ví dụ mỗi quý) bấm **Tải dữ liệu hiện tại (JSON)** và cất file ở nơi khác (Google Drive, USB), phòng khi mất tài khoản Cloudflare.
+Trong vòng 7 ngày có thể đưa cả database về một thời điểm trước bằng D1 Time Travel: xem [README, mục Lỡ sửa, xóa nhầm](../README.md#lỡ-sửa-xóa-nhầm).
 
 ## Theo dõi và hạn mức miễn phí
 
@@ -174,7 +163,6 @@ Nên định kỳ (ví dụ mỗi quý) bấm **Tải dữ liệu hiện tại (
 | Dòng đọc D1 | 5 triệu mỗi ngày | vài nghìn mỗi lần tải cả cây; ~1 dòng khi dữ liệu không đổi |
 | Dòng ghi D1 | 100.000 mỗi ngày | rất ít |
 | Dung lượng D1 | 5 GB | dưới 10 MB |
-| Dung lượng R2 | 10 GB mỗi tháng | vài MB cho 52 bản sao lưu |
 
 Hạn mức theo ngày tính lại lúc 0 giờ UTC (7 giờ sáng giờ Việt Nam). Số liệu theo bảng giá Cloudflare lúc viết; xem bảng mới nhất trong trang Cloudflare.
 
@@ -194,7 +182,6 @@ Có tên miền riêng (khoảng 10 USD/năm) thì địa chỉ app dễ nhớ h
 | `npm run deploy` báo "Chưa điền database_id" | Làm bước 3, chép đúng `database_id` vào `wrangler.jsonc` |
 | `node` báo `Unknown file extension ".ts"` | Node quá cũ: cài Node.js 22.18 trở lên |
 | Wrangler báo chưa đăng nhập hoặc `Authentication error` | `npx wrangler login` |
-| Deploy báo không tìm thấy bucket `giapha-backups` | Tạo bucket (bước 3), hoặc xóa mục `r2_buckets` trong `wrangler.jsonc` |
 | App báo "Chưa cấu hình đăng nhập (thiếu …)" | Khai báo secret còn thiếu (bước 6) |
 | Google báo `redirect_uri_mismatch` hoặc `Access blocked` | Xem mục *Gặp lỗi* trong [hướng dẫn đăng nhập Google](huong-dan-dang-nhap-google.md#gặp-lỗi) |
 | Admin gốc đăng nhập xong vẫn bị báo "chưa được mời" | Đã chọn tài khoản Google khác với `ADMIN_EMAIL`, hoặc gõ sai email khi khai báo. Khai báo lại `ADMIN_EMAIL` (bước 6) |
@@ -203,10 +190,15 @@ Có tên miền riêng (khoảng 10 USD/năm) thì địa chỉ app dễ nhớ h
 
 ## Ngừng dùng
 
-Tải dữ liệu về trước (trang **Cài đặt** > **Tải dữ liệu hiện tại (JSON)**), rồi xóa trong trang Cloudflare hoặc bằng lệnh:
+Muốn giữ lại dữ liệu thì tải database về máy trước:
 
 ```sh
-npx wrangler delete                          # xóa Worker (app)
-npx wrangler d1 delete giapha                # xóa database
-npx wrangler r2 bucket delete giapha-backups # chỉ xóa được khi bucket đã trống
+npx wrangler d1 export giapha --remote --output giapha.sql
+```
+
+Rồi xóa trong trang Cloudflare hoặc bằng lệnh:
+
+```sh
+npx wrangler delete            # xóa Worker (app)
+npx wrangler d1 delete giapha  # xóa database
 ```

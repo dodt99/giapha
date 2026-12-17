@@ -16,7 +16,7 @@
 | Phạm vi ghi chép | Cả nội và ngoại; phả đồ có thêm chế độ chỉ xem dòng nam |
 | Ai được xem | Phải đăng nhập, chỉ email được admin mời |
 | Ai được sửa | Một admin (thiết kế sẵn để sau thêm biên tập viên) |
-| Hosting | Cloudflare (Workers + D1 + R2), gói miễn phí |
+| Hosting | Cloudflare (Workers + D1), gói miễn phí |
 | Tên miền | Chưa có: dùng địa chỉ miễn phí `*.workers.dev` |
 | Dữ liệu ban đầu | Chưa có, nhập tay từ đầu |
 
@@ -29,7 +29,6 @@
 5. Trang hồ sơ: thông tin cá nhân, cha mẹ, vợ/chồng, con, đời thứ mấy.
 6. Ngày giỗ âm lịch: danh sách giỗ sắp tới và link lịch iCal để thêm vào ứng dụng lịch trên điện thoại.
 7. PWA: cài lên màn hình chính, xem được khi mất mạng.
-8. Sao lưu tự động và xuất dữ liệu ra file.
 
 ### Sau MVP
 
@@ -45,9 +44,7 @@ Cloudflare Worker (Hono)
   ├── /api/*            API dữ liệu, bắt buộc đăng nhập
   ├── /api/auth/*       Better Auth (đăng nhập Google)
   ├── /cal/<token>.ics  lịch ngày giỗ, xác thực bằng token
-  ├── D1 (SQLite)       dữ liệu gia phả, tài khoản, nhật ký thay đổi
-  ├── R2                bản sao lưu hằng tuần (sau này: ảnh)
-  └── Cron Trigger      sao lưu D1 → R2 mỗi tuần
+  └── D1 (SQLite)       dữ liệu gia phả, tài khoản, nhật ký thay đổi
 ```
 
 **Nguyên tắc chính:** dữ liệu một dòng họ vài nghìn người chỉ khoảng vài trăm KB. Vì vậy client tải toàn bộ về một lần, rồi tự dựng phả đồ, tính đời, tính ngày giỗ và tìm kiếm ngay trên máy. Server chỉ còn lo lưu trữ, phân quyền và ghi nhật ký. App cũng xem được khi mất mạng (về quê, ở nhà thờ họ sóng yếu).
@@ -77,8 +74,6 @@ Số liệu theo bảng giá hiện tại của Cloudflare; cần kiểm tra l�
 | D1 rows read | 5 triệu/ngày | ~7.500 dòng mỗi lần tải toàn bộ cây; chỉ ~1 dòng khi dữ liệu không đổi (nhờ ETag) |
 | D1 rows written | 100.000/ngày | rất ít, chỉ admin ghi |
 | D1 storage | 5 GB | dưới 10 MB |
-| R2 storage | 10 GB | khoảng 0,5 KB mỗi người cho một bản sao lưu (500 người ≈ 250 KB); 52 bản ≈ 13 MB |
-| Cron Triggers | 10 ms CPU mỗi lần chạy | 1 lần/tuần; tuần không có thay đổi chỉ đọc 2 dòng D1 |
 
 ## 3. Mô hình dữ liệu
 
@@ -266,7 +261,7 @@ PATCH  /api/unions/:id/children/:childId  admin: đổi loại con (ruột/nuôi
 DELETE /api/unions/:id/children/:childId  admin
 POST   /api/relatives                     admin: thêm vợ/chồng, con hoặc cha/mẹ cho một người, trong một lần ghi
 PATCH  /api/settings                      admin
-GET    /api/health                        không cần đăng nhập: { ok, database: ok|not-migrated|error, missingSecrets, backups }; 503 nếu chưa sẵn sàng
+GET    /api/health                        không cần đăng nhập: { ok, database: ok|not-migrated|error, missingSecrets }; 503 nếu chưa sẵn sàng
 GET    /api/me                            người đang đăng nhập và vai trò ({ user: null } nếu chưa đăng nhập)
 GET    /api/invites                       admin: { ownerEmail, invites }
 POST   /api/invites                       admin: { email, role }
@@ -275,9 +270,6 @@ DELETE /api/invites/:email                admin: bỏ mời
 GET    /api/auth/*, POST /api/auth/*      Better Auth: sign-in/social, callback/google, sign-out…
 GET    /api/audit                         admin
 GET    /api/export.json                   admin: tải toàn bộ dữ liệu (định dạng ở §9)
-GET    /api/backups                       admin: { enabled, backups (mới nhất trước), upToDate, keep }
-POST   /api/backups                       admin: sao lưu ngay → { created, backup } (created false nếu dữ liệu không đổi)
-GET    /api/backups/:name                 admin: tải một bản sao lưu (tên dạng giapha-20261219T191700Z-v123.json)
 GET    /api/me/calendar-token             link lịch của mình: { calendar: { token, createdAt, lastUsedAt } | null }
 POST   /api/me/calendar-token             tạo hoặc đổi link lịch của mình (link cũ hết dùng được)
 DELETE /api/me/calendar-token             tắt link lịch của mình
@@ -314,7 +306,7 @@ Bảng `calendar_tokens` (`token` khóa chính, `email` duy nhất, `created_at`
 | `/ngay-gio?xem=30\|90\|thang&thang=&chi=` | Ngày giỗ (§5.3): giỗ sắp tới, lịch tháng, lọc theo chi, link lịch iCal |
 | `/nguoi/moi`, `/nguoi/:id/sua` | Thêm, sửa một người (admin) |
 | `/nguoi/:id/them/vo-chong`, `…/con`, `…/cha-me` | Thêm người thân: nhập người mới hoặc chọn người đã có (admin). Mở từ phả đồ thì có `?ve=<đường dẫn phả đồ>` để lưu xong quay lại đúng chỗ (chỉ nhận đường dẫn bắt đầu bằng `/pha-do`) |
-| `/cai-dat` | Tên dòng họ, thủy tổ, quy tắc giỗ, mốc đổi múi giờ âm lịch; sao lưu: bản gần nhất, sao lưu ngay, tải từng bản (admin) |
+| `/cai-dat` | Tên dòng họ, thủy tổ, quy tắc giỗ, mốc đổi múi giờ âm lịch (admin) |
 | `/nguoi-dung` | Mời người xem, phân quyền (admin) |
 
 Người chỉ xem không thấy nút sửa nào; mở thẳng trang của admin thì được báo "Chỉ admin mới làm được việc này". Ô nhập ngày cho chọn dương lịch hoặc âm lịch, ngày/tháng/năm đều có thể bỏ trống, có "khoảng", "trước", "sau", tháng nhuận; nhập xong hiện ngay ngày quy đổi, ngày giỗ (với ngày mất), và cảnh báo nếu ngày đó không có trong lịch (ví dụ ngày 30 của tháng âm lịch chỉ có 29 ngày).
@@ -333,18 +325,9 @@ Người chỉ xem không thấy nút sửa nào; mở thẳng trang của admin
   - Máy chưa có bản lưu thì báo cần có mạng để tải lần đầu.
 - **Xóa bản lưu:** khi máy chủ trả `user: null` (đăng xuất, hết phiên) hoặc `role: null` (bị bỏ quyền). Đăng xuất cần có mạng.
 
-## 9. Sao lưu
+## 9. Xuất dữ liệu và khôi phục
 
-**Tự động hằng tuần.** Cron Trigger `17 19 * * SAT` (2:17 sáng Chủ nhật giờ Việt Nam) gọi `scheduled` của Worker. Worker xuất toàn bộ gia phả ra JSON và lưu vào R2 (binding `BACKUPS`, bucket `giapha-backups`):
-
-- Tên file: `backups/giapha-<thời điểm UTC>-v<data_version>.json`, ví dụ `giapha-20261219T191700Z-v123.json`. Sắp theo tên cũng là theo thời gian.
-- `customMetadata`: `version`, `persons`, `reason` (`scheduled` | `manual`), `createdAt`, `stamp`.
-- Giữ 52 bản gần nhất (khoảng một năm); bản cũ hơn bị xóa sau mỗi lần tạo bản mới. Bản tự động và bản thủ công tính chung.
-- **Không đổi thì không tạo bản mới.** `stamp` = `data_version@thời điểm lần ghi gần nhất` (lần ghi gần nhất lấy từ `audit_log`, bỏ qua thao tác lời mời). Kiểm tra chỉ tốn hai dòng đọc D1, khỏi tải cả cây, nên tuần không có thay đổi rất nhẹ (giới hạn 10 ms CPU). Chỉ `data_version` thì chưa đủ: khôi phục bằng Time Travel làm phiên bản lùi lại, sửa tiếp có thể trùng số với một bản cũ dù nội dung khác.
-
-**Trang Cài đặt** (admin): bản gần nhất và dữ liệu hiện tại đã nằm trong đó chưa, nút **Sao lưu ngay**, **Tải dữ liệu hiện tại (JSON)** (`/api/export.json`), danh sách mọi bản kèm link tải. Worker không gắn R2 (bỏ binding khỏi `wrangler.jsonc`) thì trang báo chưa bật sao lưu tự động, vẫn tải JSON được.
-
-**Định dạng JSON** (`GiaphaExport`, `formatVersion` 1). File tải về và file sao lưu giống nhau, dùng được để chuyển sang app khác; GEDCOM để sau MVP.
+**Xuất JSON** (`GET /api/export.json`, admin; `GiaphaExport`, `formatVersion` 1): toàn bộ gia phả trong một file, dùng được để chuyển sang app khác; GEDCOM để sau MVP.
 
 ```jsonc
 {
@@ -366,12 +349,9 @@ Người chỉ xem không thấy nút sửa nào; mở thẳng trang của admin
 }
 ```
 
-Bản sao lưu không chứa tài khoản, lời mời, link lịch và nhật ký thay đổi.
+File xuất không chứa tài khoản, lời mời, link lịch và nhật ký thay đổi.
 
-**Khôi phục** (các lệnh cụ thể trong README):
-
-- Sửa, xóa nhầm trong vòng 7 ngày (gói free): D1 Time Travel đưa cả database về một thời điểm. Sau đó tăng `data_version` vượt số cũ, vì Time Travel làm phiên bản lùi lại; máy nào đang giữ bản có số phiên bản lớn hơn sẽ nhận 304 sai cho tới khi phiên bản vượt qua số đó.
-- Lâu hơn, hoặc mất database: `node scripts/restore-backup.ts <file.json> > restore.sql` rồi `wrangler d1 execute DB --remote --file restore.sql`. Script sinh câu lệnh xóa rồi thêm lại người, hôn nhân, quan hệ con cái và cài đặt, mỗi câu một dòng (chuỗi có xuống dòng mã hóa hex). `data_version` đặt lớn hơn cả số trong file lẫn số hiện tại. Chạy ngoài Worker nên không vướng giới hạn CPU. Code sinh SQL nằm ở `src/worker/restore-sql.ts`; test API chạy chính các câu lệnh đó trên D1 và so khớp dữ liệu.
+**Khôi phục** khi sửa, xóa nhầm trong vòng 7 ngày (gói free): D1 Time Travel đưa cả database về một thời điểm (lệnh cụ thể trong README). Sau đó tăng `data_version` vượt số cũ, vì Time Travel làm phiên bản lùi lại; máy nào đang giữ bản có số phiên bản lớn hơn sẽ nhận 304 sai cho tới khi phiên bản vượt qua số đó.
 
 ## 10. Cấu trúc thư mục
 
@@ -379,11 +359,10 @@ Bản sao lưu không chứa tài khoản, lời mời, link lịch và nhật k
 giapha/
 ├── src/
 │   ├── client/      React SPA (pages/, components/, chart/ = phả đồ, offline/ = bản lưu IndexedDB, trạng thái mạng)
-│   ├── worker/      Hono API, auth, lịch iCal (ical.ts, services/calendar.ts),
-│   │                sao lưu (services/backup.ts, scheduled.ts), sinh SQL khôi phục (restore-sql.ts)
+│   ├── worker/      Hono API, auth, lịch iCal (ical.ts, services/calendar.ts)
 │   └── shared/      types, zod schemas, FlexDate, lunar/, gio.ts, gio-list.ts, generation.ts
 ├── public/icons/    icon PWA
-├── scripts/         restore-backup.ts: file sao lưu JSON → SQL cho D1; check-deploy.ts: kiểm tra wrangler.jsonc trước khi deploy
+├── scripts/         check-deploy.ts: kiểm tra wrangler.jsonc trước khi deploy
 ├── migrations/      D1 SQL migrations
 ├── tests/e2e/       Playwright
 ├── docs/design.md
@@ -396,7 +375,6 @@ giapha/
 - Unit (Vitest): âm lịch, quy tắc giỗ, FlexDate, tính đời, layout phả đồ, tìm kiếm không dấu.
 - API (@cloudflare/vitest-plugin, chạy trong workerd với D1 cục bộ): phân quyền, ràng buộc dữ liệu, nhật ký, ETag. Đăng nhập kiểm tra bằng Better Auth thật với phiên tạo sẵn trong D1 và cookie ký đúng cách.
 - Bản lưu offline (Vitest + fake-indexeddb): ghi và đọc lại, chỉ ghi lại cả cây khi dữ liệu đổi, xóa khi đăng xuất hoặc bị bỏ quyền, bỏ qua cây không khớp phiên bản, gửi `If-None-Match` và giữ bản cũ khi nhận 304.
-- Sao lưu (test API): chỉ admin, không đổi thì không tạo bản mới (kể cả khi chỉ đổi lời mời), cùng phiên bản nhưng khác lịch sử vẫn sao lưu, giữ 52 bản, chỉ tải được file trong kho, handler `scheduled`, khôi phục từ file ra đúng dữ liệu cũ.
 - E2E (Playwright): giả lập đăng nhập, nhập một gia đình 3 đời có 2 vợ, xem phả đồ, xem ngày giỗ.
 - PWA, kiểm tra trên bản build (`vite preview`) ở bước 8: manifest và service worker; tải lại gửi `If-None-Match` và nhận 304; tắt mạng vẫn mở được trang chủ, danh sách, hồ sơ, phả đồ; nút sửa ẩn; form giữ nguyên khi lưu lỗi; có mạng lại thì dòng báo biến mất; build bản mới thì hiện hộp cập nhật, bấm **Cập nhật** chạy bản mới; đăng xuất xóa sạch IndexedDB.
 - Dữ liệu giả 5.000 người để thử hiệu năng phả đồ trên điện thoại. Kết quả đo ở bước 6 (3.538 người trong họ, phần còn lại là vợ/chồng và người chưa nối):
@@ -428,7 +406,7 @@ giapha/
 5. **Giao diện nhập liệu:** form người, thêm vợ/chồng, con, cha mẹ; trang hồ sơ.
 6. **Phả đồ:** cách xem theo dòng họ (có công tắc dòng nam, thu gọn nhánh, tìm kiếm), rồi cách xem quanh một người.
 7. **Ngày giỗ:** trang giỗ sắp tới, link lịch iCal.
-8. **PWA và sao lưu:** xem offline, cron sao lưu ra R2, xuất JSON.
+8. **PWA:** cài lên màn hình chính, xem offline.
 9. **Triển khai:** hướng dẫn deploy lên Cloudflare, tạo admin đầu tiên ([huong-dan-trien-khai.md](huong-dan-trien-khai.md)). `npm run deploy` kiểm tra `wrangler.jsonc` (còn để `database_id` toàn số 0 thì dừng), build, chạy migration lên D1 rồi deploy; `/api/health` cho biết còn thiếu gì; trang chủ của admin khi chưa có dữ liệu hiện mục **Bắt đầu**.
 
 ## 13. Rủi ro và câu hỏi còn mở
@@ -437,7 +415,5 @@ giapha/
 - **Hiệu năng phả đồ** trên điện thoại cấu hình yếu: cần thử sớm với dữ liệu giả.
 - **Đổi thủy tổ** sẽ làm thay đổi số đời của mọi người; cần cảnh báo admin trước khi đổi.
 - **Giới hạn CPU 10 ms của gói miễn phí:** dòng họ trên khoảng 1.000–1.500 người có ngày mất thì lần tải lịch iCal (và `/api/tree`) có thể vượt giới hạn. Cách xử lý: dùng link lịch theo chi (`?chi=`), hoặc chuyển Workers sang gói trả phí (5 USD/tháng, giới hạn CPU cao hơn nhiều).
-- **R2 và thẻ thanh toán:** trang giới thiệu R2 ghi "không cần thẻ", nhưng có hướng dẫn cho biết Cloudflare có thể hỏi phương thức thanh toán trước khi tạo bucket đầu tiên. Nếu không muốn, bỏ binding `BACKUPS` khỏi `wrangler.jsonc`: app vẫn chạy, trang Cài đặt báo chưa bật sao lưu tự động, admin tự tải JSON định kỳ.
-- **Sao lưu dòng họ rất lớn:** tuần có thay đổi, Worker phải đọc cả cây và tạo JSON trong giới hạn 10 ms CPU. Với vài nghìn người có thể vượt giới hạn và lần sao lưu đó thất bại (xem nhật ký Worker); khi đó dùng **Tải dữ liệu hiện tại**, hoặc chuyển Workers sang gói trả phí.
 - **Safari xóa dữ liệu trang web:** Safari có thể xóa IndexedDB của trang không dùng 7 ngày; app đã cài lên màn hình chính thì không bị. Bị xóa thì lần sau cần có mạng để tải lại.
 - **Lời nhắc trong lịch đăng ký:** Google Calendar thường bỏ qua lời nhắc (VALARM) của lịch đăng ký bằng link, nên người dùng Google Calendar có thể không được báo trước.
