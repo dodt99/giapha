@@ -17,11 +17,11 @@ describe('Worker', () => {
     expect(await res.json()).toMatchObject({ ok: false, database: 'not-migrated' });
   });
 
-  it('thiếu secret nào thì báo tên secret đó (ADMIN_EMAIL cũng bắt buộc)', () => {
+  it('thiếu secret nào thì báo tên secret đó (ADMIN_USERNAME, ADMIN_PASSWORD cũng bắt buộc)', () => {
     expect(missingAuthConfig(env)).toEqual([]);
-    expect(missingAuthConfig({ ...env, ADMIN_EMAIL: ' ', GOOGLE_CLIENT_SECRET: '' })).toEqual([
-      'GOOGLE_CLIENT_SECRET',
-      'ADMIN_EMAIL',
+    expect(missingAuthConfig({ ...env, ADMIN_USERNAME: ' ', ADMIN_PASSWORD: '' })).toEqual([
+      'ADMIN_USERNAME',
+      'ADMIN_PASSWORD',
     ]);
   });
 
@@ -37,24 +37,23 @@ describe('đăng nhập và phân quyền', () => {
     await expectJson(call('GET', '/tree', { role: null }), 401);
   });
 
-  it('đăng nhập Google nhưng chưa được mời → 403', async () => {
-    expect(await expectJson(call('GET', '/tree', { as: 'la@example.com' }), 403)).toEqual({
-      error: 'Tài khoản này chưa được mời xem gia phả',
-    });
+  it('phiên của tài khoản không còn (đã bị xóa) → coi như chưa đăng nhập', async () => {
+    expect(await expectJson(call('GET', '/tree', { as: 'nguoi.la' }), 401)).toEqual({ error: 'Chưa đăng nhập' });
   });
 
-  it('admin gốc nhận theo ADMIN_EMAIL, không phân biệt hoa thường', async () => {
-    await expectJson(call('GET', '/audit', { as: 'ADMIN@example.COM' }), 200);
+  it('admin gốc nhận theo ADMIN_USERNAME, không phân biệt hoa thường', async () => {
+    await expectJson(call('GET', '/audit', { as: 'ADMIN' }), 200);
   });
 
   it('GET /api/me cho biết ai đang đăng nhập và vai trò', async () => {
     expect(await expectJson(call('GET', '/me', { role: null }), 200)).toEqual({ user: null });
     expect(await expectJson(call('GET', '/me', { role: 'viewer' }), 200)).toEqual({
-      user: { email: 'viewer@example.com', name: 'viewer', image: null, role: 'viewer' },
+      user: { username: 'viewer', name: 'Người xem', role: 'viewer', owner: false },
     });
-    expect(await expectJson(call('GET', '/me', { as: 'la@example.com' }), 200)).toMatchObject({
-      user: { email: 'la@example.com', role: null },
+    expect(await expectJson(call('GET', '/me', { as: 'Admin' }), 200)).toEqual({
+      user: { username: 'admin', name: 'Admin', role: 'admin', owner: true },
     });
+    expect(await expectJson(call('GET', '/me', { as: 'nguoi.la' }), 200)).toEqual({ user: null });
     const res = await call('GET', '/me');
     expect(res.headers.get('Cache-Control')).toBe('private, no-store');
   });

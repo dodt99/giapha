@@ -1,6 +1,8 @@
 /**
- * Bảng của Better Auth (đăng nhập Google). Khớp với schema lõi của Better Auth
- * (better-auth/db getAuthTables); tên bảng có tiền tố auth_ cho dễ phân biệt.
+ * Bảng của Better Auth (đăng nhập bằng tên đăng nhập và mật khẩu). Khớp với
+ * schema lõi của Better Auth (better-auth/db getAuthTables) cộng cột `username`
+ * của plugin username và cột `role` của app; tên bảng có tiền tố auth_ cho dễ
+ * phân biệt.
  */
 import { index, integer, sqliteTable, text } from 'drizzle-orm/sqlite-core';
 
@@ -15,10 +17,17 @@ const timestamps = {
 
 export const user = sqliteTable('auth_user', {
   id: text('id').primaryKey(),
+  /** Tên hiển thị. */
   name: text('name').notNull(),
+  /** Better Auth bắt buộc có email; app không dùng email nên điền `<tên đăng nhập>@giapha.invalid`. */
   email: text('email').notNull().unique(),
   emailVerified: integer('email_verified', { mode: 'boolean' }).notNull().default(false),
   image: text('image'),
+  /** Tên đăng nhập, chữ thường (plugin username của Better Auth). */
+  username: text('username').unique(),
+  role: text('role', { enum: ['admin', 'viewer'] })
+    .notNull()
+    .default('viewer'),
   ...timestamps,
 });
 
@@ -70,3 +79,11 @@ export const verification = sqliteTable(
   },
   (t) => [index('auth_verification_identifier_idx').on(t.identifier)],
 );
+
+/** Đếm số lần thử đăng nhập theo địa chỉ IP (rate limit của Better Auth, lưu trong D1). */
+export const rateLimit = sqliteTable('auth_rate_limit', {
+  id: text('id').primaryKey(),
+  key: text('key').notNull().unique(),
+  count: integer('count').notNull(),
+  lastRequest: integer('last_request').notNull(),
+});

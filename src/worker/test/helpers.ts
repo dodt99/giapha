@@ -3,25 +3,33 @@ import { expect } from 'vitest';
 import type { MutationResult, PersonCreate, TreeData } from '../../shared/api';
 import { applyTreeChanges } from '../../shared/tree-changes';
 import type { Person, Union, UnionChild } from '../../shared/types';
+import { eq } from 'drizzle-orm';
 import { createApp } from '../app';
-import type { AuthProvider } from '../auth';
+import { normalizeUsername, type AuthProvider } from '../auth';
 import { createDb } from '../db/client';
+import { user } from '../db/schema';
 import { loadTree } from '../services/tree';
 
-/** Admin gốc (ADMIN_EMAIL trong vitest.config.ts) và người xem được mời sẵn (test/setup.ts). */
-export const ADMIN_EMAIL = 'admin@example.com';
-export const VIEWER_EMAIL = 'viewer@example.com';
+/** Admin gốc (ADMIN_USERNAME trong vitest.config.ts) và tài khoản chỉ xem có sẵn (test/setup.ts). */
+export const ADMIN_USERNAME = 'admin';
+export const VIEWER_USERNAME = 'viewer';
 
 /**
- * Đăng nhập giả lập: header x-test-email là email của phiên đăng nhập. Vai trò
- * vẫn tính thật từ ADMIN_EMAIL và bảng invites.
+ * Đăng nhập giả lập: header x-test-user là tên đăng nhập của phiên. Tên hiển thị
+ * và vai trò vẫn đọc thật từ bảng auth_user (admin gốc tính theo ADMIN_USERNAME).
  */
 const testAuth: AuthProvider = {
   missingConfig: () => [],
   handle: async (c) => c.json({ error: 'không dùng trong test' }, 404),
   getSessionUser: async (c) => {
-    const email = c.req.header('x-test-email');
-    return email ? { email, name: email.split('@')[0]!, image: null } : null;
+    const username = c.req.header('x-test-user');
+    if (!username) return null;
+    const row = await c.var.db
+      .select({ name: user.name, role: user.role })
+      .from(user)
+      .where(eq(user.username, normalizeUsername(username)))
+      .get();
+    return { username, name: row?.name ?? username, role: row?.role ?? null };
   },
 };
 
@@ -30,7 +38,7 @@ const app = createApp({ auth: testAuth });
 export interface RequestOptions {
   /** Đăng nhập với vai trò có sẵn; null là chưa đăng nhập. Mặc định admin. */
   role?: 'admin' | 'viewer' | null;
-  /** Đăng nhập bằng một email bất kỳ (bỏ qua `role`). */
+  /** Đăng nhập bằng một tên đăng nhập bất kỳ (bỏ qua `role`). */
   as?: string;
   body?: unknown;
   rawBody?: string;
@@ -59,8 +67,8 @@ function sorted(tree: TreeData): TreeData {
 export async function call(method: string, path: string, opts: RequestOptions = {}): Promise<Response> {
   const headers: Record<string, string> = { ...opts.headers };
   const role = opts.role === undefined ? 'admin' : opts.role;
-  const email = opts.as ?? (role === 'admin' ? ADMIN_EMAIL : role === 'viewer' ? VIEWER_EMAIL : null);
-  if (email) headers['x-test-email'] = email;
+  const username = opts.as ?? (role === 'admin' ? ADMIN_USERNAME : role === 'viewer' ? VIEWER_USERNAME : null);
+  if (username) headers['x-test-user'] = username;
   let body: string | undefined = opts.rawBody;
   if (opts.body !== undefined) body = JSON.stringify(opts.body);
   if (body !== undefined) headers['content-type'] = 'application/json';

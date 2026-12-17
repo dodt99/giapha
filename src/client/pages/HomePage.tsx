@@ -92,9 +92,9 @@ function Home({ index }: { index: TreeIndex }) {
               </li>
               <li>
                 <Link to="/nguoi-dung" className="font-medium text-brand-800 underline">
-                  Mời người trong họ
+                  Tạo tài khoản
                 </Link>{' '}
-                bằng email Google của từng người; ai cùng nhập liệu thì cho quyền Quản trị.
+                cho người trong họ rồi gửi họ tên đăng nhập và mật khẩu; ai cùng nhập liệu thì cho quyền Quản trị.
               </li>
               <li>
                 Cài app lên điện thoại: Android mở menu ⋮ → <span className="font-medium">Cài đặt ứng dụng</span>; iPhone

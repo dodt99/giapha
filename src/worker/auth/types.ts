@@ -4,9 +4,10 @@ import type { Db } from '../db/client';
 
 export type { Role };
 
-/** Người dùng đã đăng nhập và được mời, kèm vai trò. */
+/** Người dùng đã đăng nhập, kèm vai trò. */
 export interface AppUser {
-  email: string;
+  /** Tên đăng nhập, chữ thường. */
+  username: string;
   role: Role;
 }
 
@@ -15,16 +16,18 @@ export interface AppEnv {
   Variables: { user: AppUser; db: Db };
 }
 
-/** Thông tin tài khoản Google của phiên đăng nhập hiện tại. */
+/** Tài khoản của phiên đăng nhập hiện tại. */
 export interface SessionUser {
-  email: string;
+  username: string;
+  /** Tên hiển thị. */
   name: string;
-  image: string | null;
+  /** Vai trò lưu trong tài khoản (chưa tính admin gốc); null nếu tài khoản không còn. */
+  role: Role | null;
 }
 
-/** Nguồn đăng nhập. Bản thật dùng Better Auth + Google; test dùng bản giả lập. */
+/** Nguồn đăng nhập. Bản thật dùng Better Auth; test dùng bản giả lập. */
 export interface AuthProvider {
-  /** Xử lý các đường dẫn /api/auth/* (đăng nhập, callback Google, đăng xuất…). */
+  /** Xử lý các đường dẫn /api/auth/* (đăng nhập, đăng xuất, đổi mật khẩu). */
   handle(c: Context<AppEnv>): Promise<Response>;
   /** Tài khoản của phiên hiện tại, null nếu chưa đăng nhập. */
   getSessionUser(c: Context<AppEnv>): Promise<SessionUser | null>;

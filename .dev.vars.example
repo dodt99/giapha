@@ -1,13 +1,10 @@
 # Chép file này thành .dev.vars (đã có trong .gitignore) rồi điền giá trị thật.
-# Hướng dẫn lấy Google Client ID/Secret: docs/huong-dan-dang-nhap-google.md
 
 # Chuỗi bí mật ký cookie đăng nhập, tạo bằng: openssl rand -base64 32
 # (hoặc: node -e "console.log(require('crypto').randomBytes(32).toString('base64'))")
 BETTER_AUTH_SECRET=
 
-# Từ Google Cloud Console > APIs & Services > Credentials > OAuth client (Web application)
-GOOGLE_CLIENT_ID=
-GOOGLE_CLIENT_SECRET=
-
-# Email Google của admin gốc (bắt buộc): luôn có quyền admin, dùng để mời những người khác
-ADMIN_EMAIL=
+# Tài khoản admin gốc (bắt buộc): luôn có quyền admin, dùng để tạo tài khoản cho những người khác.
+# Tên đăng nhập: chữ không dấu, số, dấu chấm, gạch dưới (3–30 ký tự). Mật khẩu đổi bằng cách sửa dòng dưới.
+ADMIN_USERNAME=admin
+ADMIN_PASSWORD=

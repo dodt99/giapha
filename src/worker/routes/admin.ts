@@ -18,7 +18,7 @@ export const adminRoutes = new Hono<AppEnv>();
 
 adminRoutes.patch('/settings', requireAdmin, async (c) => {
   const patch = parseInput(settingsUpdateSchema, await readJson(c));
-  return c.json(await updateSettings(c.var.db, c.var.user.email, patch));
+  return c.json(await updateSettings(c.var.db, c.var.user.username, patch));
 });
 
 const auditQuery = z.object({

@@ -13,18 +13,19 @@ Thiết kế chi tiết: [docs/design.md](docs/design.md). Đưa lên mạng: [d
 
 ```sh
 npm ci                     # cài gói (tự sinh kiểu cho Worker: worker-configuration.d.ts)
-cp .dev.vars.example .dev.vars   # điền Google Client ID/Secret, BETTER_AUTH_SECRET, ADMIN_EMAIL
+cp .dev.vars.example .dev.vars   # điền BETTER_AUTH_SECRET, ADMIN_USERNAME, ADMIN_PASSWORD
 npm run db:migrate:local   # tạo bảng trong D1 cục bộ (.wrangler/)
 npm run dev                # http://localhost:5173, chạy cả giao diện lẫn Worker + D1 cục bộ
 ```
 
-Lấy Google Client ID/Secret: xem [docs/huong-dan-dang-nhap-google.md](docs/huong-dan-dang-nhap-google.md).
+Đăng nhập trên máy bằng `ADMIN_USERNAME` và `ADMIN_PASSWORD` trong `.dev.vars`.
 
 ## Đăng nhập và phân quyền
 
-- Đăng nhập bằng Google (Better Auth, phiên lưu 30 ngày trong cookie HttpOnly).
-- `ADMIN_EMAIL` luôn là admin. Những người khác phải được admin mời ở trang **Người dùng** (`/nguoi-dung`), với quyền *Chỉ xem* hoặc *Quản trị*.
-- Email chưa được mời không tạo được tài khoản; đã đăng nhập mà bị bỏ mời thì API trả 403 ngay.
+- Đăng nhập bằng tên đăng nhập và mật khẩu (Better Auth với plugin username, phiên lưu 30 ngày trong cookie HttpOnly). Không tự đăng ký được.
+- Admin gốc khai báo bằng secret `ADMIN_USERNAME` và `ADMIN_PASSWORD`: luôn là admin, đổi mật khẩu (kể cả khi quên) bằng cách khai báo lại `ADMIN_PASSWORD`.
+- Admin tạo tài khoản cho những người khác ở trang **Người dùng** (`/nguoi-dung`), với quyền *Chỉ xem* hoặc *Quản trị*; đổi quyền, đổi tên, đặt lại mật khẩu, xóa tài khoản đều có hiệu lực ngay với phiên đang mở.
+- Mỗi người tự đổi mật khẩu ở trang **Tài khoản** (`/tai-khoan`). Mỗi địa chỉ IP được thử đăng nhập 10 lần, sau đó chờ 5 phút.
 
 ## Các trang
 
@@ -39,7 +40,8 @@ Lấy Google Client ID/Secret: xem [docs/huong-dan-dang-nhap-google.md](docs/huo
 | `/cal/<token>.ics` | Lịch ngày giỗ cho ứng dụng lịch (không cần đăng nhập; mỗi người có link riêng, đổi hoặc tắt được) |
 | `/nguoi/:id/them/vo-chong` · `con` · `cha-me` | Thêm người thân (người mới hoặc chọn người đã có) |
 | `/cai-dat` | Tên dòng họ, thủy tổ, quy tắc giỗ; tải toàn bộ dữ liệu về máy (JSON) |
-| `/nguoi-dung` | Mời người xem, phân quyền |
+| `/nguoi-dung` | Tạo tài khoản, phân quyền, đặt lại mật khẩu |
+| `/tai-khoan` | Tài khoản của mình, đổi mật khẩu |
 
 Các nút thêm, sửa, xóa chỉ hiện với admin. Trên phả đồ, bấm vào một ô để xem nhanh thông tin; admin thêm vợ/chồng, con, cha mẹ ngay từ đó và được đưa về đúng chỗ trên phả đồ sau khi lưu.
 
@@ -76,7 +78,7 @@ src/client/   giao diện React (SPA)
   chart/      phả đồ: dựng các ô (model.ts), xếp vị trí (layout.ts), kéo/phóng (usePanZoom.ts),
               vẽ (ChartView.tsx), nhớ trạng thái thu gọn (view-state.ts)
 src/worker/   API (Hono) chạy trên Cloudflare Workers, lịch iCal (ical.ts)
-  auth/       đăng nhập Google (Better Auth), vai trò, middleware kiểm tra quyền
+  auth/       đăng nhập bằng tên đăng nhập + mật khẩu (Better Auth), băm mật khẩu, vai trò, middleware kiểm tra quyền
   db/         schema Drizzle
   services/   xử lý dữ liệu, kiểm tra ràng buộc, nhật ký thay đổi
   routes/     các đường dẫn API
@@ -89,20 +91,20 @@ scripts/      check-deploy.ts: kiểm tra wrangler.jsonc trước khi deploy
 
 ## Triển khai lên Cloudflare
 
-Hướng dẫn từng bước, kể cả tạo đăng nhập Google, admin đầu tiên, mời người, cập nhật và xử lý lỗi: [docs/huong-dan-trien-khai.md](docs/huong-dan-trien-khai.md). Tóm tắt:
+Hướng dẫn từng bước, kể cả admin đầu tiên, tạo tài khoản, cập nhật (cả nâng cấp từ bản đăng nhập Google) và xử lý lỗi: [docs/huong-dan-trien-khai.md](docs/huong-dan-trien-khai.md). Tóm tắt:
 
 ```sh
 npx wrangler login
 npx wrangler d1 create giapha --location apac        # chép database_id vào wrangler.jsonc
 npm run deploy                                       # kiểm tra cấu hình, build, tạo bảng, deploy
-npx wrangler secret put ADMIN_EMAIL                  # và GOOGLE_CLIENT_ID, GOOGLE_CLIENT_SECRET, BETTER_AUTH_SECRET
+npx wrangler secret put ADMIN_USERNAME               # và ADMIN_PASSWORD, BETTER_AUTH_SECRET
 ```
 
 Kiểm tra: `https://giapha.<subdomain>.workers.dev/api/health` trả `"ok":true`. Cập nhật bản mới: `git pull && npm ci && npm run deploy`.
 
 ## Lỡ sửa, xóa nhầm
 
-Trong vòng 7 ngày, đưa cả database về một thời điểm trước bằng D1 Time Travel (có sẵn trong gói miễn phí). Mọi thay đổi sau thời điểm đó (kể cả lời mời, đăng nhập) cũng mất.
+Trong vòng 7 ngày, đưa cả database về một thời điểm trước bằng D1 Time Travel (có sẵn trong gói miễn phí). Mọi thay đổi sau thời điểm đó (kể cả tài khoản, mật khẩu, phiên đăng nhập) cũng mất.
 
 ```sh
 npx wrangler d1 time-travel info giapha --timestamp "2026-12-15T08:00:00+07:00"     # xem trước

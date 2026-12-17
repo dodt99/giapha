@@ -12,5 +12,5 @@ relativeRoutes.use(requireAdmin);
 
 relativeRoutes.post('/', async (c) => {
   const input = parseInput(relativeCreateSchema, await readJson(c));
-  return c.json(await addRelative(c.var.db, c.var.user.email, input), 201);
+  return c.json(await addRelative(c.var.db, c.var.user.username, input), 201);
 });

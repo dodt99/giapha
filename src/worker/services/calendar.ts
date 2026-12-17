@@ -53,33 +53,33 @@ const toLink = (row: typeof calendarTokens.$inferSelect): CalendarLink => ({
   lastUsedAt: row.lastUsedAt,
 });
 
-export async function getCalendarLink(db: Db, email: string): Promise<CalendarLink | null> {
-  const row = await db.select().from(calendarTokens).where(eq(calendarTokens.email, email)).get();
+export async function getCalendarLink(db: Db, username: string): Promise<CalendarLink | null> {
+  const row = await db.select().from(calendarTokens).where(eq(calendarTokens.username, username)).get();
   return row ? toLink(row) : null;
 }
 
 /** Tạo link lịch, hoặc đổi sang token mới (link cũ hết dùng được). */
-export async function renewCalendarLink(db: Db, email: string): Promise<CalendarLink> {
-  const row = { token: newToken(), email, createdAt: Date.now(), lastUsedAt: null };
+export async function renewCalendarLink(db: Db, username: string): Promise<CalendarLink> {
+  const row = { token: newToken(), username, createdAt: Date.now(), lastUsedAt: null };
   await db
     .insert(calendarTokens)
     .values(row)
-    .onConflictDoUpdate({ target: calendarTokens.email, set: { token: row.token, createdAt: row.createdAt, lastUsedAt: null } });
+    .onConflictDoUpdate({ target: calendarTokens.username, set: { token: row.token, createdAt: row.createdAt, lastUsedAt: null } });
   return toLink(row);
 }
 
-export async function deleteCalendarLink(db: Db, email: string): Promise<void> {
-  await db.delete(calendarTokens).where(eq(calendarTokens.email, email));
+export async function deleteCalendarLink(db: Db, username: string): Promise<void> {
+  await db.delete(calendarTokens).where(eq(calendarTokens.username, username));
 }
 
-/** Email chủ của token; ghi lại thời điểm dùng (tối đa mỗi giờ một lần để đỡ tốn lượt ghi). */
+/** Tên đăng nhập của chủ token; ghi lại thời điểm dùng (tối đa mỗi giờ một lần để đỡ tốn lượt ghi). */
 export async function useCalendarToken(db: Db, token: string, now: number): Promise<string | null> {
   const row = await db.select().from(calendarTokens).where(eq(calendarTokens.token, token)).get();
   if (!row) return null;
   if (row.lastUsedAt === null || now - row.lastUsedAt > 3600_000) {
     await db.update(calendarTokens).set({ lastUsedAt: now }).where(eq(calendarTokens.token, token));
   }
-  return row.email;
+  return row.username;
 }
 
 // ---------- Nội dung lịch ----------
