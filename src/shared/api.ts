@@ -248,47 +248,12 @@ export interface TreeData {
   settings: Settings;
 }
 
-/**
- * File JSON chứa toàn bộ gia phả: tải về từ trang Cài đặt và cũng là nội dung
- * mỗi bản sao lưu hằng tuần. Mô tả định dạng: docs/design.md §9.
- */
+/** File JSON chứa toàn bộ gia phả (GET /api/export.json). Mô tả định dạng: docs/design.md §9. */
 export interface GiaphaExport extends TreeData {
   format: 'giapha-export';
   formatVersion: 1;
   /** Thời điểm xuất (ISO 8601, UTC). */
   exportedAt: string;
-}
-
-/** Một bản sao lưu trong kho R2. */
-export interface BackupInfo {
-  /** Tên file, dùng để tải về: giapha-20261215T191700Z-v123.json */
-  name: string;
-  /** Thời điểm tạo (ISO 8601). */
-  createdAt: string;
-  /** data_version của dữ liệu trong bản này. */
-  version: number;
-  persons: number;
-  /** Dung lượng (byte). */
-  size: number;
-  /** scheduled: tự động hằng tuần; manual: admin bấm "Sao lưu ngay". */
-  reason: 'scheduled' | 'manual';
-}
-
-export interface BackupList {
-  /** false: Worker chưa gắn kho R2 (binding BACKUPS), xem README. */
-  enabled: boolean;
-  /** Mới nhất trước. */
-  backups: BackupInfo[];
-  /** Dữ liệu hiện tại đã nằm trong bản sao lưu mới nhất (không có thay đổi nào sau đó). */
-  upToDate: boolean;
-  /** Số bản giữ lại; bản cũ hơn tự xóa. */
-  keep: number;
-}
-
-export interface BackupRunResult {
-  /** false: dữ liệu không đổi từ bản gần nhất nên không tạo bản mới. */
-  created: boolean;
-  backup: BackupInfo;
 }
 
 /** GET /api/health: kiểm tra nhanh sau khi triển khai (không cần đăng nhập). */
@@ -299,8 +264,6 @@ export interface HealthResponse {
   database: 'ok' | 'not-migrated' | 'error';
   /** Tên các secret còn thiếu (wrangler secret put …). */
   missingSecrets: string[];
-  /** Đã gắn kho R2 cho sao lưu hằng tuần. */
-  backups: boolean;
 }
 
 /** ETag của /api/tree theo phiên bản dữ liệu; giao diện gửi lại trong If-None-Match. */

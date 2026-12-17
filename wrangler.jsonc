@@ -22,16 +22,10 @@
       "migrations_dir": "migrations"
     }
   ],
-  "r2_buckets": [
-    {
-      // Kho chứa các bản sao lưu hằng tuần (tạo bằng `npx wrangler r2 bucket create giapha-backups`, xem README)
-      "binding": "BACKUPS",
-      "bucket_name": "giapha-backups"
-    }
-  ],
   "triggers": {
-    // Sao lưu hằng tuần: 19:17 UTC thứ Bảy = 2:17 sáng Chủ nhật giờ Việt Nam
-    "crons": ["17 19 * * SAT"]
+    // Để trống thì `wrangler deploy` xóa lịch chạy cũ (bản trước có sao lưu hằng tuần).
+    // Bỏ hẳn mục này thì lịch đã đăng ký trên Cloudflare vẫn còn.
+    "crons": []
   },
   "observability": { "enabled": true }
 }

@@ -4,7 +4,6 @@ import { authenticate, roleForEmail, type AppEnv, type AuthProvider } from './au
 import { createDb } from './db/client';
 import { HttpError } from './errors';
 import { adminRoutes } from './routes/admin';
-import { backupRoutes } from './routes/backups';
 import { calendarFeed, calendarLinkRoutes } from './routes/calendar';
 import { inviteRoutes } from './routes/invites';
 import { personRoutes } from './routes/persons';
@@ -39,7 +38,7 @@ export function createApp({ auth }: AppDeps) {
 
   // ----- Không cần đăng nhập -----
 
-  /** Kiểm tra sau khi triển khai: D1 đã có bảng chưa, đã khai báo đủ secret chưa, có kho sao lưu không. */
+  /** Kiểm tra sau khi triển khai: D1 đã có bảng chưa, đã khai báo đủ secret chưa. */
   api.get('/health', async (c) => {
     c.header('Cache-Control', 'no-store');
     let database: HealthResponse['database'] = 'ok';
@@ -51,7 +50,7 @@ export function createApp({ auth }: AppDeps) {
     }
     const missingSecrets = auth.missingConfig(c.env);
     const ok = database === 'ok' && missingSecrets.length === 0;
-    const body: HealthResponse = { ok, database, missingSecrets, backups: Boolean((c.env as Partial<Env>).BACKUPS) };
+    const body: HealthResponse = { ok, database, missingSecrets };
     return c.json(body, ok ? 200 : 503);
   });
 
@@ -77,7 +76,6 @@ export function createApp({ auth }: AppDeps) {
   api.route('/unions', unionRoutes);
   api.route('/relatives', relativeRoutes);
   api.route('/invites', inviteRoutes);
-  api.route('/backups', backupRoutes);
   api.route('/', adminRoutes);
 
   // Đăng ký cuối cùng: mọi đường dẫn /api/* chưa khai báo trả 404 dạng JSON.
