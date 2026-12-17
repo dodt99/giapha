@@ -22,5 +22,10 @@
       "migrations_dir": "migrations"
     }
   ],
+  "triggers": {
+    // Để trống thì `wrangler deploy` xóa lịch chạy cũ (bản trước có sao lưu hằng tuần).
+    // Bỏ hẳn mục này thì lịch đã đăng ký trên Cloudflare vẫn còn.
+    "crons": []
+  },
   "observability": { "enabled": true }
 }
