@@ -189,39 +189,76 @@ export const DEFAULT_SETTINGS: Settings = {
   calendarCutoverYear: DEFAULT_CUTOVER_YEAR,
 };
 
-// ---------- Người dùng và lời mời ----------
+// ---------- Tài khoản ----------
 
 export const roleSchema = z.enum(['admin', 'viewer']);
 export type Role = z.infer<typeof roleSchema>;
 
-export const inviteCreateSchema = z.strictObject({
-  email: z
-    .string()
-    .trim()
-    .toLowerCase()
-    .pipe(z.email('Email không hợp lệ')),
-  role: roleSchema.default('viewer'),
+export const USERNAME_MIN_LENGTH = 3;
+export const USERNAME_MAX_LENGTH = 30;
+export const PASSWORD_MIN_LENGTH = 8;
+export const PASSWORD_MAX_LENGTH = 128;
+
+/** Tên đăng nhập: lưu chữ thường; giống quy tắc mặc định của plugin username trong Better Auth. */
+export const usernameSchema = z
+  .string()
+  .trim()
+  .toLowerCase()
+  .min(USERNAME_MIN_LENGTH, `Tên đăng nhập cần ít nhất ${USERNAME_MIN_LENGTH} ký tự`)
+  .max(USERNAME_MAX_LENGTH, `Tên đăng nhập tối đa ${USERNAME_MAX_LENGTH} ký tự`)
+  .regex(/^[a-z0-9_.]+$/, 'Tên đăng nhập chỉ gồm chữ cái không dấu, chữ số, dấu chấm (.) và dấu gạch dưới (_)');
+
+export const passwordSchema = z
+  .string()
+  .min(PASSWORD_MIN_LENGTH, `Mật khẩu cần ít nhất ${PASSWORD_MIN_LENGTH} ký tự`)
+  .max(PASSWORD_MAX_LENGTH, `Mật khẩu dài quá (tối đa ${PASSWORD_MAX_LENGTH} ký tự)`);
+
+const displayNameSchema = z.string().trim().max(100, 'Tên hiển thị tối đa 100 ký tự');
+
+/** Admin tạo tài khoản. Không nhập tên hiển thị thì dùng tên đăng nhập. */
+export const userCreateSchema = z
+  .strictObject({
+    username: usernameSchema,
+    name: displayNameSchema.optional(),
+    password: passwordSchema,
+    role: roleSchema.default('viewer'),
+  })
+  .transform((v) => ({ ...v, name: v.name || v.username }));
+export type UserCreate = z.input<typeof userCreateSchema>;
+
+/** Đổi quyền hoặc tên hiển thị (gửi trường nào đổi trường đó). */
+export const userUpdateSchema = z.strictObject({
+  role: roleSchema.optional(),
+  name: displayNameSchema.min(1, 'Cần nhập tên hiển thị').optional(),
 });
-export type InviteCreate = z.input<typeof inviteCreateSchema>;
 
-export const inviteUpdateSchema = z.strictObject({ role: roleSchema });
+/** Admin đặt lại mật khẩu cho người khác. */
+export const passwordResetSchema = z.strictObject({ password: passwordSchema });
 
-export interface Invite {
-  email: string;
+export interface UserAccount {
+  /** Tên đăng nhập, chữ thường. */
+  username: string;
+  /** Tên hiển thị. */
+  name: string;
   role: Role;
-  invitedAt: number;
-  invitedBy: string;
+  createdAt: number;
 }
 
-export interface InviteList {
-  /** Admin gốc (khai báo bằng biến môi trường ADMIN_EMAIL), luôn có quyền admin. */
-  ownerEmail: string | null;
-  invites: Invite[];
+export interface UserList {
+  /** Admin gốc (khai báo bằng secret ADMIN_USERNAME), luôn có quyền admin, không có trong `users`. */
+  ownerUsername: string | null;
+  users: UserAccount[];
 }
 
-/** Người đang đăng nhập (GET /api/me). `role` null nghĩa là đã đăng nhập Google nhưng chưa được mời. */
+/** Người đang đăng nhập (GET /api/me). */
 export interface MeResponse {
-  user: { email: string; name: string; image: string | null; role: Role | null } | null;
+  user: {
+    username: string;
+    name: string;
+    role: Role;
+    /** Admin gốc: mật khẩu là secret ADMIN_PASSWORD, không đổi trong app. */
+    owner: boolean;
+  } | null;
 }
 
 /** Link lịch ngày giỗ của người đang đăng nhập (/api/me/calendar-token). */
@@ -292,7 +329,8 @@ export interface AuditEntry {
   id: number;
   at: number;
   actor: string;
-  entity: 'person' | 'union' | 'union_child' | 'settings' | 'invite';
+  /** `invite`: mục cũ từ thời đăng nhập Google (mời bằng email). */
+  entity: 'person' | 'union' | 'union_child' | 'settings' | 'user' | 'invite';
   entityId: string;
   action: 'create' | 'update' | 'delete';
   before: unknown;

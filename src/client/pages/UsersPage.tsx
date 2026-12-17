@@ -1,54 +1,72 @@
 import { useMutation, useQueryClient } from '@tanstack/react-query';
-import { useState, type FormEvent } from 'react';
-import { inviteCreateSchema, type Invite, type Role } from '../../shared/api';
+import { useState, type FormEvent, type ReactNode } from 'react';
+import { passwordSchema, userCreateSchema, type Role, type UserAccount } from '../../shared/api';
 import { apiFetch, errorMessage } from '../api';
-import { useCurrentUser } from '../auth';
-import { Button, Card, ErrorBox, Loading } from '../components/ui';
-import { invitesQueryKey, useInvites } from '../queries';
-
-const ROLE_LABELS: Record<Role, string> = { viewer: 'Chỉ xem', admin: 'Quản trị (sửa được)' };
+import { ROLE_LABELS, useCurrentUser } from '../auth';
+import { Field, Select, TextInput } from '../components/form';
+import { Button, Card, ErrorBox, Loading, Notice } from '../components/ui';
+import { randomPassword } from '../password';
+import { usersQueryKey, useUsers } from '../queries';
 
 const formatDate = (ms: number) => new Date(ms).toLocaleDateString('vi-VN');
 
-/** Admin quản lý danh sách email được xem gia phả. */
+/** Admin quản lý tài khoản đăng nhập xem gia phả. */
 export function UsersPage() {
   const user = useCurrentUser();
   if (user.role !== 'admin') return <ErrorBox>Chỉ admin mới xem được trang này.</ErrorBox>;
-  return <UsersAdmin me={user.email} />;
+  return <UsersAdmin me={user.username} />;
+}
+
+/** Tên đăng nhập và mật khẩu vừa tạo, hiện cho admin chép gửi người dùng. */
+function Credentials({ title, username, password }: { title: ReactNode; username: string; password: string }) {
+  return (
+    <Notice>
+      <p className="font-medium">{title}</p>
+      <p className="mt-1">
+        Tên đăng nhập: <strong className="break-all font-mono">{username}</strong>
+        <br />
+        Mật khẩu: <strong className="break-all font-mono">{password}</strong>
+      </p>
+      <p className="mt-1 text-sm">Gửi riêng cho người đó (nhắn tin, gọi điện). Mật khẩu chỉ hiện lần này.</p>
+    </Notice>
+  );
 }
 
 function UsersAdmin({ me }: { me: string }) {
-  const invites = useInvites();
+  const users = useUsers();
 
   return (
     <section className="space-y-6">
       <div className="space-y-2">
-        <h1 className="text-2xl font-bold text-brand-900">Người dùng được mời</h1>
+        <h1 className="text-2xl font-bold text-brand-900">Người dùng</h1>
         <p className="text-stone-700">
-          Chỉ những email trong danh sách này mới đăng nhập xem được gia phả. Người được mời đăng nhập bằng tài khoản
-          Google có đúng email đó.
+          Chỉ những người có tài khoản ở đây mới đăng nhập xem được gia phả. Tạo tài khoản rồi gửi tên đăng nhập và mật
+          khẩu cho người đó; ai quên mật khẩu thì đặt lại mật khẩu mới.
         </p>
       </div>
 
-      <InviteForm />
+      <CreateUserForm />
 
-      {invites.isPending && <Loading />}
-      {invites.isError && <ErrorBox>{errorMessage(invites.error)}</ErrorBox>}
-      {invites.data && (
+      {users.isPending && <Loading />}
+      {users.isError && <ErrorBox>{errorMessage(users.error)}</ErrorBox>}
+      {users.data && (
         <Card padded={false} className="overflow-hidden">
           <ul className="divide-y divide-stone-200">
-            {invites.data.ownerEmail && (
+            {users.data.ownerUsername && (
               <li className="flex flex-wrap items-center gap-x-4 gap-y-1 px-5 py-3">
-                <span className="min-w-0 basis-full break-all font-medium sm:basis-auto sm:flex-1">{invites.data.ownerEmail}</span>
+                <span className="min-w-0 basis-full break-all font-medium sm:basis-auto sm:flex-1">
+                  {users.data.ownerUsername}
+                  {users.data.ownerUsername === me && <span className="ml-2 text-sm font-normal text-stone-500">(bạn)</span>}
+                </span>
                 <span className="text-sm text-stone-600">Admin gốc (khai báo khi cài đặt, không đổi ở đây)</span>
               </li>
             )}
-            {invites.data.invites.map((invite) => (
-              <InviteRow key={invite.email} invite={invite} isMe={invite.email === me} />
+            {users.data.users.map((account) => (
+              <UserRow key={account.username} account={account} isMe={account.username === me} />
             ))}
           </ul>
-          {invites.data.invites.length === 0 && (
-            <p className="border-t border-stone-200 px-5 py-4 text-stone-600">Chưa mời ai.</p>
+          {users.data.users.length === 0 && (
+            <p className="border-t border-stone-200 px-5 py-4 text-stone-600">Chưa tạo tài khoản cho ai.</p>
           )}
         </Card>
       )}
@@ -56,18 +74,44 @@ function UsersAdmin({ me }: { me: string }) {
   );
 }
 
-function InviteForm() {
+function PasswordInput({ value, onChange }: { value: string; onChange: (value: string) => void }) {
+  return (
+    <div className="flex gap-2">
+      <TextInput
+        autoComplete="off"
+        autoCapitalize="none"
+        autoCorrect="off"
+        spellCheck={false}
+        value={value}
+        onChange={(e) => onChange(e.target.value)}
+        className="min-w-0 flex-1 font-mono"
+      />
+      <Button variant="secondary" className="shrink-0" onClick={() => onChange(randomPassword())}>
+        Tạo ngẫu nhiên
+      </Button>
+    </div>
+  );
+}
+
+function CreateUserForm() {
   const queryClient = useQueryClient();
-  const [email, setEmail] = useState('');
+  const [username, setUsername] = useState('');
+  const [name, setName] = useState('');
+  const [password, setPassword] = useState(randomPassword);
   const [role, setRole] = useState<Role>('viewer');
   const [error, setError] = useState<string | null>(null);
+  const [created, setCreated] = useState<{ username: string; password: string } | null>(null);
 
   const create = useMutation({
-    mutationFn: (body: { email: string; role: Role }) => apiFetch<Invite>('/invites', { method: 'POST', body }),
-    onSuccess: () => {
-      setEmail('');
+    mutationFn: (body: { username: string; name: string; password: string; role: Role }) =>
+      apiFetch<UserAccount>('/users', { method: 'POST', body }),
+    onSuccess: (account, body) => {
+      setCreated({ username: account.username, password: body.password });
+      setUsername('');
+      setName('');
+      setPassword(randomPassword());
       setRole('viewer');
-      return queryClient.invalidateQueries({ queryKey: invitesQueryKey });
+      return queryClient.invalidateQueries({ queryKey: usersQueryKey });
     },
     onError: (err) => setError(errorMessage(err)),
   });
@@ -75,9 +119,10 @@ function InviteForm() {
   function submit(e: FormEvent) {
     e.preventDefault();
     setError(null);
-    const parsed = inviteCreateSchema.safeParse({ email, role });
+    setCreated(null);
+    const parsed = userCreateSchema.safeParse({ username, name, password, role });
     if (!parsed.success) {
-      setError(parsed.error.issues[0]?.message ?? 'Email không hợp lệ');
+      setError(parsed.error.issues[0]?.message ?? 'Thông tin chưa hợp lệ');
       return;
     }
     create.mutate(parsed.data);
@@ -86,50 +131,67 @@ function InviteForm() {
   return (
     <Card>
       <form onSubmit={submit} className="space-y-4" noValidate>
-        <h2 className="text-lg font-semibold">Mời thêm người</h2>
-        <div className="flex flex-col gap-3 sm:flex-row sm:items-end">
-          <label className="flex flex-1 flex-col gap-1">
-            <span className="text-sm text-stone-700">Email Google</span>
-            <input
-              type="email"
-              inputMode="email"
+        <h2 className="text-lg font-semibold">Tạo tài khoản</h2>
+        <div className="grid gap-4 sm:grid-cols-2">
+          <Field label="Tên đăng nhập" hint="Chữ không dấu, số, dấu chấm hoặc gạch dưới. Ví dụ: chu.ba">
+            <TextInput
               autoComplete="off"
-              placeholder="vidu@gmail.com"
-              value={email}
-              onChange={(e) => setEmail(e.target.value)}
-              className="rounded-lg border border-stone-300 px-3 py-2.5 focus:border-brand-700 focus:outline-none"
+              autoCapitalize="none"
+              autoCorrect="off"
+              spellCheck={false}
+              value={username}
+              onChange={(e) => setUsername(e.target.value)}
             />
-          </label>
-          <label className="flex flex-col gap-1">
-            <span className="text-sm text-stone-700">Quyền</span>
-            <select
-              value={role}
-              onChange={(e) => setRole(e.target.value as Role)}
-              className="rounded-lg border border-stone-300 bg-white px-3 py-2.5 focus:border-brand-700 focus:outline-none"
-            >
+          </Field>
+          <Field label="Tên hiển thị" hint="Không bắt buộc. Ví dụ: Chú Ba">
+            <TextInput autoComplete="off" value={name} onChange={(e) => setName(e.target.value)} />
+          </Field>
+          <Field label="Mật khẩu ban đầu" hint="Ít nhất 8 ký tự. Người đó tự đổi được sau khi đăng nhập.">
+            <PasswordInput value={password} onChange={setPassword} />
+          </Field>
+          <Field label="Quyền">
+            <Select value={role} onChange={(e) => setRole(e.target.value as Role)}>
               <option value="viewer">{ROLE_LABELS.viewer}</option>
               <option value="admin">{ROLE_LABELS.admin}</option>
-            </select>
-          </label>
-          <Button type="submit" disabled={create.isPending}>
-            Mời
-          </Button>
+            </Select>
+          </Field>
         </div>
         {error && <ErrorBox>{error}</ErrorBox>}
+        {created && <Credentials title="Đã tạo tài khoản." {...created} />}
+        <Button type="submit" disabled={create.isPending}>
+          Tạo tài khoản
+        </Button>
       </form>
     </Card>
   );
 }
 
-function InviteRow({ invite, isMe }: { invite: Invite; isMe: boolean }) {
+type Panel = 'password' | 'name' | null;
+
+function UserRow({ account, isMe }: { account: UserAccount; isMe: boolean }) {
   const queryClient = useQueryClient();
   const [error, setError] = useState<string | null>(null);
-  const path = `/invites/${encodeURIComponent(invite.email)}`;
-  const refresh = () => queryClient.invalidateQueries({ queryKey: invitesQueryKey });
+  const [panel, setPanel] = useState<Panel>(null);
+  const [newPassword, setNewPassword] = useState('');
+  const [newName, setNewName] = useState('');
+  const [reset, setReset] = useState<string | null>(null);
+  const path = `/users/${encodeURIComponent(account.username)}`;
+  const refresh = () => queryClient.invalidateQueries({ queryKey: usersQueryKey });
 
   const update = useMutation({
-    mutationFn: (role: Role) => apiFetch<Invite>(path, { method: 'PATCH', body: { role } }),
-    onSuccess: refresh,
+    mutationFn: (body: { role?: Role; name?: string }) => apiFetch<UserAccount>(path, { method: 'PATCH', body }),
+    onSuccess: () => {
+      setPanel(null);
+      return refresh();
+    },
+    onError: (err) => setError(errorMessage(err)),
+  });
+  const resetPassword = useMutation({
+    mutationFn: (password: string) => apiFetch(`${path}/password`, { method: 'POST', body: { password } }),
+    onSuccess: (_, password) => {
+      setReset(password);
+      setPanel(null);
+    },
     onError: (err) => setError(errorMessage(err)),
   });
   const remove = useMutation({
@@ -137,42 +199,110 @@ function InviteRow({ invite, isMe }: { invite: Invite; isMe: boolean }) {
     onSuccess: refresh,
     onError: (err) => setError(errorMessage(err)),
   });
-  const busy = update.isPending || remove.isPending;
+  const busy = update.isPending || resetPassword.isPending || remove.isPending;
+
+  function open(next: Panel) {
+    setError(null);
+    setReset(null);
+    setPanel(panel === next ? null : next);
+    if (next === 'password') setNewPassword(randomPassword());
+    if (next === 'name') setNewName(account.name);
+  }
 
   function confirmRemove() {
-    if (window.confirm(`Bỏ quyền xem gia phả của ${invite.email}?`)) {
+    if (window.confirm(`Xóa tài khoản ${account.username}? Người đó sẽ không đăng nhập xem gia phả được nữa.`)) {
       setError(null);
       remove.mutate();
     }
   }
 
+  function submitPassword(e: FormEvent) {
+    e.preventDefault();
+    setError(null);
+    const parsed = passwordSchema.safeParse(newPassword);
+    if (!parsed.success) return setError(parsed.error.issues[0]?.message ?? 'Mật khẩu không hợp lệ');
+    resetPassword.mutate(parsed.data);
+  }
+
+  function submitName(e: FormEvent) {
+    e.preventDefault();
+    setError(null);
+    if (!newName.trim()) return setError('Cần nhập tên hiển thị');
+    update.mutate({ name: newName.trim() });
+  }
+
   return (
-    <li className="space-y-2 px-5 py-3">
+    <li className="space-y-3 px-5 py-3">
       <div className="flex flex-wrap items-center gap-x-4 gap-y-2">
         <div className="min-w-0 basis-full sm:basis-auto sm:flex-1">
-          <p className="break-all font-medium">
-            {invite.email}
+          <p className="font-medium">
+            {account.name}
             {isMe && <span className="ml-2 text-sm font-normal text-stone-500">(bạn)</span>}
           </p>
-          <p className="text-sm text-stone-500">Mời ngày {formatDate(invite.invitedAt)}</p>
+          <p className="text-sm text-stone-500">
+            <span className="break-all">{account.username}</span> · tạo ngày {formatDate(account.createdAt)}
+          </p>
         </div>
         <select
-          aria-label={`Quyền của ${invite.email}`}
-          value={invite.role}
+          aria-label={`Quyền của ${account.username}`}
+          value={account.role}
           disabled={isMe || busy}
           onChange={(e) => {
             setError(null);
-            update.mutate(e.target.value as Role);
+            update.mutate({ role: e.target.value as Role });
           }}
           className="flex-1 rounded-lg border border-stone-300 bg-white px-3 py-2 disabled:opacity-60 sm:flex-none"
         >
           <option value="viewer">{ROLE_LABELS.viewer}</option>
           <option value="admin">{ROLE_LABELS.admin}</option>
         </select>
-        <Button variant="danger" className="py-2" onClick={confirmRemove} disabled={isMe || busy}>
-          Bỏ mời
-        </Button>
       </div>
+      <div className="flex flex-wrap gap-2">
+        <Button variant="secondary" className="py-1.5 text-sm" onClick={() => open('name')} disabled={busy}>
+          Đổi tên
+        </Button>
+        {!isMe && (
+          <>
+            <Button variant="secondary" className="py-1.5 text-sm" onClick={() => open('password')} disabled={busy}>
+              Đặt lại mật khẩu
+            </Button>
+            <Button variant="danger" className="py-1.5 text-sm" onClick={confirmRemove} disabled={busy}>
+              Xóa
+            </Button>
+          </>
+        )}
+      </div>
+      {panel === 'name' && (
+        <form onSubmit={submitName} className="flex flex-col gap-2 sm:flex-row sm:items-end" noValidate>
+          <Field label="Tên hiển thị" className="flex-1">
+            <TextInput autoComplete="off" value={newName} onChange={(e) => setNewName(e.target.value)} />
+          </Field>
+          <div className="flex gap-2">
+            <Button type="submit" disabled={busy}>
+              Lưu
+            </Button>
+            <Button variant="secondary" onClick={() => setPanel(null)}>
+              Hủy
+            </Button>
+          </div>
+        </form>
+      )}
+      {panel === 'password' && (
+        <form onSubmit={submitPassword} className="space-y-2" noValidate>
+          <Field label="Mật khẩu mới" hint="Người đó sẽ bị đăng xuất khỏi mọi máy và đăng nhập lại bằng mật khẩu này.">
+            <PasswordInput value={newPassword} onChange={setNewPassword} />
+          </Field>
+          <div className="flex gap-2">
+            <Button type="submit" disabled={busy}>
+              Đặt mật khẩu
+            </Button>
+            <Button variant="secondary" onClick={() => setPanel(null)}>
+              Hủy
+            </Button>
+          </div>
+        </form>
+      )}
+      {reset && <Credentials title="Đã đặt mật khẩu mới." username={account.username} password={reset} />}
       {error && <ErrorBox>{error}</ErrorBox>}
     </li>
   );

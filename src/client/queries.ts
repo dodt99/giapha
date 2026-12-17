@@ -1,12 +1,12 @@
 import { queryOptions, useMutation, useQuery, useQueryClient } from '@tanstack/react-query';
 import { useMemo } from 'react';
-import { treeEtag, type InviteList, type MutationResult, type TreeData } from '../shared/api';
+import { treeEtag, type MutationResult, type TreeData, type UserList } from '../shared/api';
 import { applyTreeChanges } from '../shared/tree-changes';
 import { buildTreeIndex } from '../shared/tree-index';
 import { apiFetch, apiFetchIfChanged, type ApiRequest } from './api';
 
 export const treeQueryKey = ['tree'] as const;
-export const invitesQueryKey = ['invites'] as const;
+export const usersQueryKey = ['users'] as const;
 
 /**
  * Toàn bộ gia phả. Đã có bản trong máy (kể cả bản lưu offline) thì hỏi lại máy chủ
@@ -35,8 +35,8 @@ export function useTreeIndex() {
   return { ...tree, index };
 }
 
-export function useInvites() {
-  return useQuery({ queryKey: invitesQueryKey, queryFn: () => apiFetch<InviteList>('/invites') });
+export function useUsers() {
+  return useQuery({ queryKey: usersQueryKey, queryFn: () => apiFetch<UserList>('/users') });
 }
 
 /**

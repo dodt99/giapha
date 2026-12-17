@@ -1,16 +1,23 @@
-import type { MiddlewareHandler } from 'hono';
+import type { Context, MiddlewareHandler } from 'hono';
 import { HttpError } from '../errors';
-import { normalizeEmail, roleForEmail } from './roles';
-import type { AppEnv, AuthProvider } from './types';
+import { isOwner, normalizeUsername } from './roles';
+import type { AppEnv, AppUser, AuthProvider } from './types';
 
-/** Bắt buộc đăng nhập và đã được mời; đặt `c.var.user`. */
+/** Người đang đăng nhập kèm vai trò (admin gốc luôn là admin); null nếu chưa đăng nhập. */
+export async function currentUser(provider: AuthProvider, c: Context<AppEnv>) {
+  const sessionUser = await provider.getSessionUser(c);
+  if (!sessionUser) return null;
+  const role = isOwner(c.env, sessionUser.username) ? 'admin' : sessionUser.role;
+  if (!role) return null;
+  return { ...sessionUser, username: normalizeUsername(sessionUser.username), role };
+}
+
+/** Bắt buộc đăng nhập; đặt `c.var.user`. */
 export function authenticate(provider: AuthProvider): MiddlewareHandler<AppEnv> {
   return async (c, next) => {
-    const sessionUser = await provider.getSessionUser(c);
-    if (!sessionUser) throw new HttpError(401, 'Chưa đăng nhập');
-    const role = await roleForEmail(c.var.db, c.env.ADMIN_EMAIL, sessionUser.email);
-    if (!role) throw new HttpError(403, 'Tài khoản này chưa được mời xem gia phả');
-    c.set('user', { email: normalizeEmail(sessionUser.email), role });
+    const user = await currentUser(provider, c);
+    if (!user) throw new HttpError(401, 'Chưa đăng nhập');
+    c.set('user', { username: user.username, role: user.role } satisfies AppUser);
     await next();
   };
 }

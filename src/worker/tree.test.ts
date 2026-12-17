@@ -88,7 +88,7 @@ describe('nhật ký thay đổi', () => {
       ['person', 'update'],
       ['person', 'create'],
     ]);
-    expect(entries.every((e) => e.actor === 'admin@example.com' && e.entityId === a.id)).toBe(true);
+    expect(entries.every((e) => e.actor === 'admin' && e.entityId === a.id)).toBe(true);
     expect(entries[1]).toMatchObject({ before: { fullName: 'A' }, after: { fullName: 'A2' } });
     expect(entries[0]!.after).toBeNull();
   });

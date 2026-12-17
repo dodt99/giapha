@@ -15,14 +15,11 @@ export function useMe() {
   });
 }
 
-export interface CurrentUser {
-  email: string;
-  name: string;
-  image: string | null;
-  role: Role;
-}
+export type CurrentUser = NonNullable<MeResponse['user']>;
 
-/** Người dùng đã đăng nhập và được mời; Layout cung cấp cho các trang bên trong. */
+export const ROLE_LABELS: Record<Role, string> = { viewer: 'Chỉ xem', admin: 'Quản trị (sửa được)' };
+
+/** Người dùng đã đăng nhập; Layout cung cấp cho các trang bên trong. */
 export const CurrentUserContext = createContext<CurrentUser | null>(null);
 
 export function useCurrentUser(): CurrentUser {
@@ -41,13 +38,21 @@ export function useCanEdit(): boolean {
   return user.role === 'admin' && !offline;
 }
 
-/** Chuyển sang trang chọn tài khoản Google; xong quay về `returnTo`, lỗi quay về trang chủ kèm ?error=. */
-export async function signInWithGoogle(returnTo: string): Promise<void> {
-  const { url } = await apiFetch<{ url: string }>('/auth/sign-in/social', {
+/**
+ * Đăng nhập bằng tên đăng nhập và mật khẩu (máy chủ đặt cookie phiên), rồi tải
+ * lại người đang đăng nhập: Layout tự chuyển từ trang đăng nhập sang đúng trang đang mở.
+ */
+export async function signIn(queryClient: QueryClient, username: string, password: string): Promise<void> {
+  await apiFetch('/auth/sign-in/username', { method: 'POST', body: { username: username.trim(), password } });
+  await queryClient.invalidateQueries({ queryKey: meQueryKey });
+}
+
+/** Đổi mật khẩu của chính mình; các máy khác đang đăng nhập tài khoản này bị đăng xuất. */
+export async function changePassword(currentPassword: string, newPassword: string): Promise<void> {
+  await apiFetch('/auth/change-password', {
     method: 'POST',
-    body: { provider: 'google', callbackURL: returnTo, errorCallbackURL: '/' },
+    body: { currentPassword, newPassword, revokeOtherSessions: true },
   });
-  window.location.assign(url);
 }
 
 /** Đăng xuất rồi xóa dữ liệu đã tải để hiện ngay trang đăng nhập (bản lưu offline cũng bị xóa theo). */

@@ -14,7 +14,7 @@
 | Ai dùng | Một dòng họ |
 | Nền tảng | Web responsive + PWA |
 | Phạm vi ghi chép | Cả nội và ngoại; phả đồ có thêm chế độ chỉ xem dòng nam |
-| Ai được xem | Phải đăng nhập, chỉ email được admin mời |
+| Ai được xem | Phải đăng nhập, chỉ người có tài khoản do admin tạo |
 | Ai được sửa | Một admin (thiết kế sẵn để sau thêm biên tập viên) |
 | Hosting | Cloudflare (Workers + D1), gói miễn phí |
 | Tên miền | Chưa có: dùng địa chỉ miễn phí `*.workers.dev` |
@@ -22,7 +22,7 @@
 
 ### Bản đầu (MVP)
 
-1. Đăng nhập bằng Google; admin mời người xem bằng địa chỉ Gmail.
+1. Đăng nhập bằng tên đăng nhập và mật khẩu; admin tạo tài khoản cho người xem.
 2. Thêm, sửa, xóa người. Một người có nhiều vợ/chồng, có thứ tự (vợ cả, vợ hai…). Con gắn vào đúng cặp vợ chồng. Có con nuôi, con riêng.
 3. Ngày tháng nhập linh hoạt: âm hoặc dương lịch, được phép thiếu ngày/tháng/năm, ghi được "khoảng".
 4. Phả đồ tương tác với hai cách xem (theo dòng họ, quanh một người) và tìm kiếm.
@@ -42,7 +42,7 @@ Trình duyệt: React SPA + Service Worker
   ▼
 Cloudflare Worker (Hono)
   ├── /api/*            API dữ liệu, bắt buộc đăng nhập
-  ├── /api/auth/*       Better Auth (đăng nhập Google)
+  ├── /api/auth/*       Better Auth (đăng nhập bằng tên đăng nhập + mật khẩu)
   ├── /cal/<token>.ics  lịch ngày giỗ, xác thực bằng token
   └── D1 (SQLite)       dữ liệu gia phả, tài khoản, nhật ký thay đổi
 ```
@@ -58,7 +58,7 @@ Cloudflare Worker (Hono)
 | Phả đồ | d3-hierarchy (layout), thẻ HTML + đường nối SVG, tự viết kéo/phóng | Tự dựng mô hình ô để xử lý nhiều vợ/chồng, ô tham chiếu và thu gọn theo chi |
 | API | Hono trên Cloudflare Workers | |
 | Database | D1 + Drizzle ORM, migration bằng SQL | |
-| Đăng nhập | Better Auth (Google OAuth) | Chạy được trên Workers + D1. Mã OTP qua email để sau, khi có tên miền |
+| Đăng nhập | Better Auth (tên đăng nhập + mật khẩu, plugin username) | Chạy được trên Workers + D1, không cần tài khoản Google hay tên miền để gửi email |
 | Kiểm tra dữ liệu | zod, dùng chung cho client và server | |
 | Test | Vitest, @cloudflare/vitest-plugin, Playwright | |
 | Dev và deploy | @cloudflare/vite-plugin, wrangler | Một project chạy cả SPA lẫn Worker |
@@ -144,13 +144,13 @@ union_children (
 ```sql
 settings        (key TEXT PRIMARY KEY, value TEXT)  -- tên dòng họ, root_person_id, quy tắc giỗ…
 meta            (data_version INTEGER)              -- tăng sau mỗi lần ghi, dùng làm ETag
-invites         (email TEXT PRIMARY KEY, role TEXT, invited_at INTEGER, invited_by TEXT)  -- role: admin | viewer
-calendar_tokens (token TEXT PRIMARY KEY, email TEXT UNIQUE, created_at INTEGER, last_used_at INTEGER)
-audit_log       (id, at, user_id, entity, entity_id, action, before_json, after_json)
--- và các bảng của Better Auth: auth_user, auth_session, auth_account, auth_verification
+calendar_tokens (token TEXT PRIMARY KEY, username TEXT UNIQUE, created_at INTEGER, last_used_at INTEGER)
+audit_log       (id, at, actor, entity, entity_id, action, before_json, after_json)  -- actor: tên đăng nhập
+-- và các bảng của Better Auth: auth_user (thêm username, role), auth_session, auth_account,
+-- auth_verification, auth_rate_limit
 ```
 
-Email trong `invites` luôn lưu chữ thường. Admin gốc (`ADMIN_EMAIL`) không nằm trong bảng này.
+Tài khoản nằm trong `auth_user`: `username` (chữ thường, duy nhất), `name` (tên hiển thị), `role` (`admin` | `viewer`). Better Auth bắt buộc có email nên cột `email` điền `<tên đăng nhập>@giapha.invalid` (đuôi `.invalid` dành riêng, không gửi thư được). Mật khẩu đã băm nằm ở `auth_account.password` (`provider_id = 'credential'`).
 
 ### 3.4 Tính đời thứ mấy
 
@@ -222,7 +222,7 @@ Có hai trang: `/pha-do` (phả đồ dòng họ) và `/pha-do/:id` (phả đồ
 
 **Link lịch iCal**
 
-- Mỗi người dùng (cả người chỉ xem) tự tạo link riêng `/cal/<token>.ics` ở trang Ngày giỗ, kèm nút sao chép, "Thêm vào Google Calendar" (`calendar.google.com/calendar/render?cid=webcal://…`), "Mở bằng ứng dụng lịch" (`webcal://…`) và hướng dẫn. Token là 24 byte ngẫu nhiên (32 ký tự base64url), lưu trong bảng `calendar_tokens` (mỗi email một dòng, kèm lần dùng gần nhất). Đổi link thì token cũ hết dùng được; tắt link thì xóa dòng. Admin bỏ mời một người thì link của người đó cũng bị xóa; mỗi lần tải lịch đều kiểm tra chủ link còn được mời.
+- Mỗi người dùng (cả người chỉ xem) tự tạo link riêng `/cal/<token>.ics` ở trang Ngày giỗ, kèm nút sao chép, "Thêm vào Google Calendar" (`calendar.google.com/calendar/render?cid=webcal://…`), "Mở bằng ứng dụng lịch" (`webcal://…`) và hướng dẫn. Token là 24 byte ngẫu nhiên (32 ký tự base64url), lưu trong bảng `calendar_tokens` (mỗi tài khoản một dòng, kèm lần dùng gần nhất). Đổi link thì token cũ hết dùng được; tắt link thì xóa dòng. Admin xóa tài khoản của một người thì link của người đó cũng bị xóa; mỗi lần tải lịch đều kiểm tra tài khoản chủ link còn.
 - `?chi=<id>` chỉ lấy ngày giỗ trong một chi (trang Ngày giỗ đang lọc chi thì link mặc định có tham số này).
 - Vì iCal không lặp được theo âm lịch, app liệt kê từng lần giỗ **từ đầu tháng trước đến hết tháng thứ 12 sau tháng này**. Lịch đặt `REFRESH-INTERVAL` 12 giờ nên khoảng thời gian tự trượt theo. (Bản thiết kế đầu định liệt kê 4 năm; đã rút ngắn vì giới hạn CPU, xem mục 2.)
 - Mỗi lần giỗ là một sự kiện cả ngày, `UID` = `gio-<người>-<năm âm>@giapha` để ứng dụng lịch cập nhật đúng sự kiện khi dữ liệu đổi.
@@ -235,16 +235,20 @@ Có hai trang: `/pha-do` (phả đồ dòng họ) và `/pha-do/:id` (phả đồ
 
 ## 6. Đăng nhập và phân quyền
 
-- Better Auth với đăng nhập Google. Chưa có tên miền riêng nên chưa gửi được mã OTP qua email; khi có tên miền sẽ thêm (gửi bằng Resend). Cách tạo OAuth client: [huong-dan-dang-nhap-google.md](huong-dan-dang-nhap-google.md).
-- Chỉ email có trong bảng `invites` (hoặc `ADMIN_EMAIL`) mới tạo được tài khoản: hook `databaseHooks.user.create.before` của Better Auth từ chối, Google callback chuyển về `/?error=not_invited`. Người xem cần tài khoản Google (Gmail).
-- Vai trò không lưu trong phiên mà tính lại ở mỗi request từ `ADMIN_EMAIL` và bảng `invites`, nên đổi quyền hay bỏ mời có hiệu lực ngay. Đã có phiên mà không còn được mời thì API trả 403, giao diện hiện trang "Tài khoản chưa được mời".
+- Better Auth với plugin `username`: đăng nhập bằng tên đăng nhập và mật khẩu (`POST /api/auth/sign-in/username`). Không đăng nhập bằng email, không tự đăng ký: admin tạo tài khoản. Trước đây (đến bước 9) đăng nhập bằng Google và mời bằng email; migration `0003_username_auth` bỏ bảng `invites`, xóa tài khoản Google, phiên và link lịch cũ.
+- Chỉ cho gọi 3 đường dẫn của Better Auth: `sign-in/username`, `sign-out`, `change-password`; các đường dẫn khác (đăng ký, đăng nhập email, sửa tài khoản…) trả 404. Lỗi của Better Auth được đổi sang `{ error }` tiếng Việt giống API của app ("Sai tên đăng nhập hoặc mật khẩu." cho cả sai mật khẩu lẫn không có tài khoản).
+- Tên đăng nhập: 3–30 ký tự `a-z 0-9 . _`, lưu chữ thường, đăng nhập không phân biệt hoa thường. Mật khẩu: 8–128 ký tự, chuẩn hóa Unicode NFKC trước khi băm (chữ có dấu gõ kiểu dựng sẵn hay tổ hợp đều khớp).
+- **Băm mật khẩu:** PBKDF2-SHA256 của Web Crypto, 50.000 vòng, salt 16 byte, lưu dạng `pbkdf2-sha256$<vòng>$<salt>$<khóa>` (`src/worker/auth/password.ts`). Không dùng scrypt mặc định của Better Auth vì mỗi lần băm tốn khoảng 65 ms CPU, quá giới hạn 10 ms của gói Workers miễn phí; PBKDF2 50.000 vòng tốn khoảng 6–7 ms. Số vòng ghi trong từng chuỗi băm nên tăng được sau này (Workers cho tối đa 100.000) mà mật khẩu cũ vẫn dùng được.
+- **Chống dò mật khẩu:** rate limit của Better Auth lưu trong D1 (bảng `auth_rate_limit`, vì Worker có nhiều bản chạy song song): mỗi địa chỉ IP (`cf-connecting-ip`) gọi `sign-in/username` tối đa 10 lần, quá thì trả 429 cho tới khi ngừng thử 5 phút; `change-password` 3 lần trong 10 giây. Người dùng chung một mạng Wi-Fi tính chung một IP.
+- **Admin gốc:** khai báo bằng secret `ADMIN_USERNAME` và `ADMIN_PASSWORD`; luôn là admin, không sửa, đặt lại mật khẩu hay xóa được từ giao diện. Lần đầu đăng nhập, hook `hooks.before` của Better Auth tạo tài khoản trong `auth_user`; cột mật khẩu không chứa chuỗi băm mà chứa dấu hiệu `admin-password-secret:<tên đăng nhập>`, khi kiểm tra thì so (thời gian không đổi) với `ADMIN_PASSWORD`. Nhờ vậy đổi secret là đổi mật khẩu, kể cả khi quên, và không tốn CPU băm. Dấu hiệu chỉ khớp khi tên đăng nhập vẫn là `ADMIN_USERNAME`: đổi `ADMIN_USERNAME` thì tài khoản admin gốc cũ không đăng nhập bằng `ADMIN_PASSWORD` được nữa (còn lại như một admin thường, admin khác đặt lại mật khẩu hoặc xóa). Tài khoản thường trùng tên với `ADMIN_USERNAME` thì mật khẩu cũ bị thay bằng dấu hiệu. Admin gốc không đổi mật khẩu trong app (`change-password` trả 400 hướng dẫn dùng `wrangler secret put`).
+- **Quản lý tài khoản** (admin, trang Người dùng): tạo (tên đăng nhập, tên hiển thị, mật khẩu ban đầu, quyền), đổi quyền, đổi tên hiển thị, đặt lại mật khẩu (đăng xuất mọi phiên của người đó), xóa (xóa luôn phiên và link lịch). Admin không tự hạ quyền, tự đặt lại mật khẩu hay tự xóa mình được. Mỗi người tự đổi mật khẩu ở trang Tài khoản (cần mật khẩu hiện tại; các máy khác bị đăng xuất).
+- Không lưu tạm phiên trong cookie (`cookieCache` tắt): mỗi request đọc phiên và tài khoản từ D1, nên đổi quyền, đặt lại mật khẩu hay xóa tài khoản có hiệu lực ngay với phiên đang mở. Phiên của tài khoản đã bị xóa coi như chưa đăng nhập (401, giao diện hiện trang đăng nhập).
 - Hai vai trò: `admin` và `viewer`. Sau này thêm `editor` phụ trách từng chi.
 - Mọi đường dẫn `/api/*` đều bắt buộc đăng nhập, trừ `/api/health`, `/api/me` và `/api/auth/*`; các thao tác ghi kiểm tra quyền admin. Cookie HttpOnly, SameSite=Lax, phiên 30 ngày (tự gia hạn mỗi ngày khi còn dùng); Better Auth kiểm tra Origin với request có cookie để chống CSRF.
-- Admin gốc được khai báo qua biến môi trường `ADMIN_EMAIL`: luôn là admin, không sửa hay xóa được từ giao diện. Admin không tự hạ quyền hay tự xóa mình được.
-- Lời mời được ghi nhật ký (`audit_log`, entity `invite`) nhưng không tăng `data_version`, vì không đổi dữ liệu gia phả.
+- Thao tác với tài khoản được ghi nhật ký (`audit_log`, entity `user`, không có mật khẩu) nhưng không tăng `data_version`, vì không đổi dữ liệu gia phả. Mục `invite` cũ (thời mời bằng email) vẫn giữ trong nhật ký.
 - Trong Worker, Better Auth được tạo cho từng request (cần `env` và D1 của request), `baseURL` lấy theo địa chỉ request nên chạy được cả `localhost` lẫn `*.workers.dev` (và tên miền riêng sau này) mà không cần cấu hình thêm.
-- Bốn secret bắt buộc: `BETTER_AUTH_SECRET`, `GOOGLE_CLIENT_ID`, `GOOGLE_CLIENT_SECRET`, `ADMIN_EMAIL`. Thiếu `ADMIN_EMAIL` thì không ai là admin, nên cũng tính là chưa cấu hình xong: đăng nhập báo "Chưa cấu hình đăng nhập (thiếu …)".
-- Header bảo mật cho trang và file tĩnh (`public/_headers`): Content-Security-Policy chỉ cho tải từ chính app (thêm ảnh đại diện `*.googleusercontent.com`), `frame-ancestors 'none'` và `X-Frame-Options: DENY` chống nhúng vào trang khác, `nosniff`, `Referrer-Policy`, `Permissions-Policy` tắt camera, micro, vị trí.
+- Ba secret bắt buộc: `BETTER_AUTH_SECRET`, `ADMIN_USERNAME`, `ADMIN_PASSWORD`. Thiếu admin gốc thì không ai tạo được tài khoản, nên cũng tính là chưa cấu hình xong: đăng nhập báo "Chưa cấu hình đăng nhập (thiếu …)".
+- Header bảo mật cho trang và file tĩnh (`public/_headers`): Content-Security-Policy chỉ cho tải từ chính app, `frame-ancestors 'none'` và `X-Frame-Options: DENY` chống nhúng vào trang khác, `nosniff`, `Referrer-Policy`, `Permissions-Policy` tắt camera, micro, vị trí.
 
 ## 7. API (phác thảo)
 
@@ -262,12 +266,15 @@ DELETE /api/unions/:id/children/:childId  admin
 POST   /api/relatives                     admin: thêm vợ/chồng, con hoặc cha/mẹ cho một người, trong một lần ghi
 PATCH  /api/settings                      admin
 GET    /api/health                        không cần đăng nhập: { ok, database: ok|not-migrated|error, missingSecrets }; 503 nếu chưa sẵn sàng
-GET    /api/me                            người đang đăng nhập và vai trò ({ user: null } nếu chưa đăng nhập)
-GET    /api/invites                       admin: { ownerEmail, invites }
-POST   /api/invites                       admin: { email, role }
-PATCH  /api/invites/:email                admin: đổi quyền
-DELETE /api/invites/:email                admin: bỏ mời
-GET    /api/auth/*, POST /api/auth/*      Better Auth: sign-in/social, callback/google, sign-out…
+GET    /api/me                            người đang đăng nhập: { user: { username, name, role, owner } | null }
+GET    /api/users                         admin: { ownerUsername, users }
+POST   /api/users                         admin: { username, name?, password, role } → tạo tài khoản
+PATCH  /api/users/:username               admin: { role?, name? }
+POST   /api/users/:username/password      admin: { password } → đặt lại mật khẩu, đăng xuất người đó
+DELETE /api/users/:username               admin: xóa tài khoản
+POST   /api/auth/sign-in/username         Better Auth: { username, password } → cookie phiên
+POST   /api/auth/sign-out                 Better Auth
+POST   /api/auth/change-password          Better Auth: { currentPassword, newPassword, revokeOtherSessions }
 GET    /api/audit                         admin
 GET    /api/export.json                   admin: tải toàn bộ dữ liệu (định dạng ở §9)
 GET    /api/me/calendar-token             link lịch của mình: { calendar: { token, createdAt, lastUsedAt } | null }
@@ -292,7 +299,7 @@ Các ràng buộc ở mục 3.2 (vòng lặp, một cặp cha mẹ ruột, khôn
 
 Kiểm tra vòng lặp (một người không được làm con của chính con cháu mình) dùng truy vấn đệ quy `WITH RECURSIVE` trong D1, chỉ đọc nhánh con cháu liên quan chứ không đọc cả cây, để tiết kiệm hạn mức đọc của gói miễn phí.
 
-Bảng `calendar_tokens` (`token` khóa chính, `email` duy nhất, `created_at`, `last_used_at`) thêm ở bước 7 (migration `0002_calendar_tokens`). `last_used_at` chỉ cập nhật khi đã cũ hơn một giờ để đỡ tốn lượt ghi D1.
+Bảng `calendar_tokens` (`token` khóa chính, `username` duy nhất, `created_at`, `last_used_at`) thêm ở bước 7 (migration `0002_calendar_tokens`; cột `email` đổi thành `username` ở `0003_username_auth`). `last_used_at` chỉ cập nhật khi đã cũ hơn một giờ để đỡ tốn lượt ghi D1.
 
 ### Các trang giao diện
 
@@ -307,14 +314,15 @@ Bảng `calendar_tokens` (`token` khóa chính, `email` duy nhất, `created_at`
 | `/nguoi/moi`, `/nguoi/:id/sua` | Thêm, sửa một người (admin) |
 | `/nguoi/:id/them/vo-chong`, `…/con`, `…/cha-me` | Thêm người thân: nhập người mới hoặc chọn người đã có (admin). Mở từ phả đồ thì có `?ve=<đường dẫn phả đồ>` để lưu xong quay lại đúng chỗ (chỉ nhận đường dẫn bắt đầu bằng `/pha-do`) |
 | `/cai-dat` | Tên dòng họ, thủy tổ, quy tắc giỗ, mốc đổi múi giờ âm lịch, nút **Tải dữ liệu (JSON)** (admin) |
-| `/nguoi-dung` | Mời người xem, phân quyền (admin) |
+| `/nguoi-dung` | Tạo tài khoản, phân quyền, đổi tên, đặt lại mật khẩu, xóa (admin) |
+| `/tai-khoan` | Tài khoản của mình, đổi mật khẩu (bấm vào tên mình ở thanh trên cùng) |
 
 Người chỉ xem không thấy nút sửa nào; mở thẳng trang của admin thì được báo "Chỉ admin mới làm được việc này". Ô nhập ngày cho chọn dương lịch hoặc âm lịch, ngày/tháng/năm đều có thể bỏ trống, có "khoảng", "trước", "sau", tháng nhuận; nhập xong hiện ngay ngày quy đổi, ngày giỗ (với ngày mất), và cảnh báo nếu ngày đó không có trong lịch (ví dụ ngày 30 của tháng âm lịch chỉ có 29 ngày).
 
 ## 8. PWA và xem offline
 
 - **Cài lên màn hình chính:** `manifest.webmanifest` (tên "Gia phả", `display: standalone`, màu nâu `#7c2d12`), icon 192/512 px, icon maskable cho Android và `apple-touch-icon` cho iPhone (vẽ từ `favicon.svg`, nằm trong `public/icons/`).
-- **Service worker** (vite-plugin-pwa, `generateSW`): lưu sẵn phần khung app (HTML, JS, CSS, icon). Mọi đường dẫn trang đều trả `index.html` từ bộ nhớ, trừ `/api/*` (gồm cả đăng nhập Google) và `/cal/*` luôn đi thẳng tới Worker. Service worker không lưu dữ liệu API.
+- **Service worker** (vite-plugin-pwa, `generateSW`): lưu sẵn phần khung app (HTML, JS, CSS, icon). Mọi đường dẫn trang đều trả `index.html` từ bộ nhớ, trừ `/api/*` (gồm cả đăng nhập) và `/cal/*` luôn đi thẳng tới Worker. Service worker không lưu dữ liệu API.
 - **Cập nhật:** có bản mới thì hiện hộp "Đã có phiên bản mới của app" với nút **Cập nhật** / **Để sau**, không tự tải lại trang để khỏi mất phần đang nhập dở. App mở lâu (đã cài lên màn hình chính) tự hỏi bản mới mỗi giờ. Lần đầu cài xong service worker thì báo "App đã sẵn sàng: lần sau không có mạng vẫn mở được".
 - **Bản lưu dữ liệu** (`src/client/offline/`): IndexedDB `giapha`, kho `kv`, hai khóa: `tree` (toàn bộ TreeData) và `meta` (người đang đăng nhập, `treeVersion`, thời điểm máy chủ xác nhận lần cuối). Hai khóa ghi trong cùng một giao dịch; khi mở, `tree` phải khớp `treeVersion` mới dùng. Ghi sau mỗi lần dữ liệu trong React Query đổi (tải về, 304, áp `changes` sau khi sửa), gom trong 0,8 giây; khi máy chủ chỉ xác nhận (304) thì chỉ ghi lại `meta`, không ghi lại cả cây.
 - **Mở app:** đọc bản lưu (chờ tối đa 1,5 giây; trình duyệt chặn IndexedDB thì bỏ qua) rồi hiện ngay. Bản lưu cũ hơn 60 giây thì gọi `/api/tree` với `If-None-Match: "v<data_version>"`; gửi tiêu đề này thì trình duyệt không dùng bộ nhớ đệm HTTP, máy chủ trả 304 là giữ nguyên bản đang có.
@@ -349,7 +357,7 @@ Người chỉ xem không thấy nút sửa nào; mở thẳng trang của admin
 }
 ```
 
-File xuất không chứa tài khoản, lời mời, link lịch và nhật ký thay đổi.
+File xuất không chứa tài khoản, mật khẩu, link lịch và nhật ký thay đổi.
 
 **Khôi phục** khi sửa, xóa nhầm trong vòng 7 ngày (gói free): D1 Time Travel đưa cả database về một thời điểm (lệnh cụ thể trong README). Sau đó tăng `data_version` vượt số cũ, vì Time Travel làm phiên bản lùi lại; máy nào đang giữ bản có số phiên bản lớn hơn sẽ nhận 304 sai cho tới khi phiên bản vượt qua số đó.
 
@@ -373,8 +381,8 @@ giapha/
 ## 11. Kiểm thử
 
 - Unit (Vitest): âm lịch, quy tắc giỗ, FlexDate, tính đời, layout phả đồ, tìm kiếm không dấu.
-- API (@cloudflare/vitest-plugin, chạy trong workerd với D1 cục bộ): phân quyền, ràng buộc dữ liệu, nhật ký, ETag. Đăng nhập kiểm tra bằng Better Auth thật với phiên tạo sẵn trong D1 và cookie ký đúng cách.
-- Bản lưu offline (Vitest + fake-indexeddb): ghi và đọc lại, chỉ ghi lại cả cây khi dữ liệu đổi, xóa khi đăng xuất hoặc bị bỏ quyền, bỏ qua cây không khớp phiên bản, gửi `If-None-Match` và giữ bản cũ khi nhận 304.
+- API (@cloudflare/vitest-plugin, chạy trong workerd với D1 cục bộ): phân quyền, ràng buộc dữ liệu, nhật ký, ETag. Đăng nhập kiểm tra bằng Better Auth thật: đăng nhập đúng/sai, admin gốc và đổi secret, đổi mật khẩu, rate limit, CSRF, chặn đăng ký; băm mật khẩu có test riêng.
+- Bản lưu offline (Vitest + fake-indexeddb): ghi và đọc lại, chỉ ghi lại cả cây khi dữ liệu đổi, xóa khi đăng xuất hoặc tài khoản bị xóa, bỏ qua cây không khớp phiên bản, gửi `If-None-Match` và giữ bản cũ khi nhận 304.
 - E2E (Playwright): giả lập đăng nhập, nhập một gia đình 3 đời có 2 vợ, xem phả đồ, xem ngày giỗ.
 - PWA, kiểm tra trên bản build (`vite preview`) ở bước 8: manifest và service worker; tải lại gửi `If-None-Match` và nhận 304; tắt mạng vẫn mở được trang chủ, danh sách, hồ sơ, phả đồ; nút sửa ẩn; form giữ nguyên khi lưu lỗi; có mạng lại thì dòng báo biến mất; build bản mới thì hiện hộp cập nhật, bấm **Cập nhật** chạy bản mới; đăng xuất xóa sạch IndexedDB.
 - Dữ liệu giả 5.000 người để thử hiệu năng phả đồ trên điện thoại. Kết quả đo ở bước 6 (3.538 người trong họ, phần còn lại là vợ/chồng và người chưa nối):
@@ -402,7 +410,7 @@ giapha/
 1. **Khởi tạo project:** Vite + React + Hono Worker + D1 + Drizzle + Tailwind; cấu hình lint và test.
 2. **Thư viện dùng chung:** FlexDate, âm lịch, quy tắc giỗ, tính đời, tìm không dấu; viết test đầy đủ.
 3. **Database và API:** migration, CRUD, `/api/tree` có ETag, nhật ký thay đổi, ràng buộc dữ liệu.
-4. **Đăng nhập:** Better Auth, mời bằng email, vai trò, middleware kiểm tra quyền.
+4. **Đăng nhập:** Better Auth, vai trò, middleware kiểm tra quyền. Ban đầu đăng nhập Google và mời bằng email; sau bước 9 đổi sang tên đăng nhập và mật khẩu (§6).
 5. **Giao diện nhập liệu:** form người, thêm vợ/chồng, con, cha mẹ; trang hồ sơ.
 6. **Phả đồ:** cách xem theo dòng họ (có công tắc dòng nam, thu gọn nhánh, tìm kiếm), rồi cách xem quanh một người.
 7. **Ngày giỗ:** trang giỗ sắp tới, link lịch iCal.
@@ -411,7 +419,7 @@ giapha/
 
 ## 13. Rủi ro và câu hỏi còn mở
 
-- **Người lớn tuổi không có tài khoản Google:** bản đầu chưa đăng nhập bằng email được. Nếu cần, mua tên miền (khoảng 10 USD/năm) để bật mã OTP qua email.
+- **Mật khẩu yếu, gửi mật khẩu qua tin nhắn:** admin tạo và gửi mật khẩu ban đầu cho từng người; nên dặn mọi người tự đổi mật khẩu sau lần đăng nhập đầu. Rate limit theo IP chỉ làm chậm việc dò mật khẩu, không chặn hẳn người dò từ nhiều IP.
 - **Hiệu năng phả đồ** trên điện thoại cấu hình yếu: cần thử sớm với dữ liệu giả.
 - **Đổi thủy tổ** sẽ làm thay đổi số đời của mọi người; cần cảnh báo admin trước khi đổi.
 - **Giới hạn CPU 10 ms của gói miễn phí:** dòng họ trên khoảng 1.000–1.500 người có ngày mất thì lần tải lịch iCal (và `/api/tree`) có thể vượt giới hạn. Cách xử lý: dùng link lịch theo chi (`?chi=`), hoặc chuyển Workers sang gói trả phí (5 USD/tháng, giới hạn CPU cao hơn nhiều).

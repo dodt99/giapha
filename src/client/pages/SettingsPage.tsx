@@ -135,7 +135,7 @@ function ExportCard() {
       <h2 className="text-lg font-semibold text-brand-900">Tải dữ liệu</h2>
       <p className="text-stone-600">
         Tải toàn bộ gia phả (người, hôn nhân, con cái, cài đặt) về máy thành một file JSON, để cất giữ ở nơi khác hoặc
-        chuyển sang app khác. File không chứa tài khoản, lời mời và nhật ký thay đổi.
+        chuyển sang app khác. File không chứa tài khoản, mật khẩu và nhật ký thay đổi.
       </p>
       {offline ? (
         <p className="text-stone-600">Cần có mạng để tải dữ liệu.</p>

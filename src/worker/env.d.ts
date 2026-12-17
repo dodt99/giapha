@@ -3,10 +3,10 @@
 interface AuthSecrets {
   /** Chuỗi ngẫu nhiên ≥ 32 ký tự để ký cookie phiên đăng nhập. */
   BETTER_AUTH_SECRET: string;
-  GOOGLE_CLIENT_ID: string;
-  GOOGLE_CLIENT_SECRET: string;
-  /** Email của admin gốc: luôn có quyền admin, không cần mời. */
-  ADMIN_EMAIL: string;
+  /** Tên đăng nhập của admin gốc: luôn có quyền admin, không sửa hay xóa được từ giao diện. */
+  ADMIN_USERNAME: string;
+  /** Mật khẩu của admin gốc (đổi bằng `wrangler secret put ADMIN_PASSWORD`). */
+  ADMIN_PASSWORD: string;
 }
 
 declare global {

@@ -10,7 +10,7 @@ import { openKeyValueStore, type KeyValueStore } from './kv-store';
 import { isOffline, reportServerReachable } from './network';
 import { loadSnapshot, persistQueries, restoreSnapshot } from './persist';
 
-const admin: MeResponse = { user: { email: 'a@example.com', name: 'A', image: null, role: 'admin' } };
+const admin: MeResponse = { user: { username: 'a', name: 'A', role: 'admin', owner: true } };
 const tree = (version: number, names = ['A']): TreeData => ({
   version,
   persons: names.map((id) => person(id)),

@@ -1,5 +1,6 @@
 import { createBrowserRouter } from 'react-router';
 import { Layout } from './Layout';
+import { AccountPage } from './pages/AccountPage';
 import { AddRelativePage } from './pages/AddRelativePage';
 import { AroundPage } from './pages/AroundPage';
 import { GioPage } from './pages/GioPage';
@@ -27,6 +28,7 @@ export const router = createBrowserRouter([
       { path: 'nguoi/:id/them/:relation', element: <AddRelativePage /> },
       { path: 'cai-dat', element: <SettingsPage /> },
       { path: 'nguoi-dung', element: <UsersPage /> },
+      { path: 'tai-khoan', element: <AccountPage /> },
       { path: '*', element: <NotFoundPage /> },
     ],
   },

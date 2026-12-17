@@ -1,7 +1,7 @@
 import { Hono, type Context } from 'hono';
 import type { CalendarLinkResponse } from '../../shared/api';
 import { buildTreeIndex } from '../../shared/tree-index';
-import { roleForEmail, type AppEnv } from '../auth';
+import { roleForUsername, type AppEnv } from '../auth';
 import { createDb } from '../db/client';
 import { currentVersion } from '../services/commit';
 import { formatIsoDate } from '../../shared/lunar';
@@ -27,17 +27,17 @@ calendarLinkRoutes.use(async (c, next) => {
 });
 
 calendarLinkRoutes.get('/', async (c) => {
-  return c.json({ calendar: await getCalendarLink(c.var.db, c.var.user.email) } satisfies CalendarLinkResponse);
+  return c.json({ calendar: await getCalendarLink(c.var.db, c.var.user.username) } satisfies CalendarLinkResponse);
 });
 
 /** Tạo link, hoặc đổi link mới (link cũ ngừng hoạt động). */
 calendarLinkRoutes.post('/', async (c) => {
-  return c.json({ calendar: await renewCalendarLink(c.var.db, c.var.user.email) } satisfies CalendarLinkResponse);
+  return c.json({ calendar: await renewCalendarLink(c.var.db, c.var.user.username) } satisfies CalendarLinkResponse);
 });
 
 /** Tắt link lịch. */
 calendarLinkRoutes.delete('/', async (c) => {
-  await deleteCalendarLink(c.var.db, c.var.user.email);
+  await deleteCalendarLink(c.var.db, c.var.user.username);
   return c.json({ calendar: null } satisfies CalendarLinkResponse);
 });
 
@@ -48,8 +48,8 @@ const notFound = (c: Context<AppEnv>) =>
   c.text('Không tìm thấy lịch. Link có thể đã được đổi hoặc tắt.', 404, { 'Cache-Control': 'no-store' });
 
 /**
- * GET /cal/<token>.ics[?chi=<id>]: không cần đăng nhập, xác thực bằng token. Chủ
- * token phải vẫn còn được mời. `chi` chỉ lấy ngày giỗ trong chi của một người.
+ * GET /cal/<token>.ics[?chi=<id>]: không cần đăng nhập, xác thực bằng token. Tài
+ * khoản chủ token phải vẫn còn. `chi` chỉ lấy ngày giỗ trong chi của một người.
  * Trả 304 nếu dữ liệu và khoảng thời gian của lịch chưa đổi.
  */
 export async function calendarFeed(c: Context<AppEnv>) {
@@ -59,8 +59,8 @@ export async function calendarFeed(c: Context<AppEnv>) {
 
   const db = createDb(c.env.DB);
   const now = new Date();
-  const email = await useCalendarToken(db, token, now.getTime());
-  if (!email || !(await roleForEmail(db, c.env.ADMIN_EMAIL, email))) return notFound(c);
+  const username = await useCalendarToken(db, token, now.getTime());
+  if (!username || !(await roleForUsername(db, c.env, username))) return notFound(c);
 
   const chi = c.req.query('chi') ?? '';
   const windowStart = formatIsoDate(calendarWindow(vietnamToday(now)).from);

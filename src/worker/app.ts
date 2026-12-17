@@ -1,18 +1,18 @@
 import { Hono } from 'hono';
 import type { ApiError, HealthResponse, MeResponse } from '../shared/api';
-import { authenticate, roleForEmail, type AppEnv, type AuthProvider } from './auth';
+import { authenticate, currentUser, isOwner, type AppEnv, type AuthProvider } from './auth';
 import { createDb } from './db/client';
 import { HttpError } from './errors';
 import { adminRoutes } from './routes/admin';
 import { calendarFeed, calendarLinkRoutes } from './routes/calendar';
-import { inviteRoutes } from './routes/invites';
 import { personRoutes } from './routes/persons';
 import { relativeRoutes } from './routes/relatives';
 import { treeRoutes } from './routes/tree';
 import { unionRoutes } from './routes/unions';
+import { userRoutes } from './routes/users';
 
 export interface AppDeps {
-  /** Nguồn đăng nhập: Better Auth + Google khi chạy thật, bản giả lập khi test. */
+  /** Nguồn đăng nhập: Better Auth khi chạy thật, bản giả lập khi test. */
   auth: AuthProvider;
 }
 
@@ -54,19 +54,19 @@ export function createApp({ auth }: AppDeps) {
     return c.json(body, ok ? 200 : 503);
   });
 
-  /** Đăng nhập Google, callback, đăng xuất… do Better Auth xử lý. */
+  /** Đăng nhập, đăng xuất, đổi mật khẩu do Better Auth xử lý. */
   api.on(['GET', 'POST'], '/auth/*', (c) => auth.handle(c));
 
-  /** Ai đang đăng nhập. `role` null: đã đăng nhập Google nhưng email chưa được mời. */
+  /** Ai đang đăng nhập ({ user: null } nếu chưa đăng nhập). */
   api.get('/me', async (c) => {
     c.header('Cache-Control', 'private, no-store');
-    const sessionUser = await auth.getSessionUser(c);
-    if (!sessionUser) return c.json({ user: null } satisfies MeResponse);
-    const role = await roleForEmail(c.var.db, c.env.ADMIN_EMAIL, sessionUser.email);
-    return c.json({ user: { ...sessionUser, role } } satisfies MeResponse);
+    const user = await currentUser(auth, c);
+    if (!user) return c.json({ user: null } satisfies MeResponse);
+    const { username, name, role } = user;
+    return c.json({ user: { username, name, role, owner: isOwner(c.env, username) } } satisfies MeResponse);
   });
 
-  // ----- Cần đăng nhập và đã được mời -----
+  // ----- Cần đăng nhập -----
 
   api.use(authenticate(auth));
 
@@ -75,7 +75,7 @@ export function createApp({ auth }: AppDeps) {
   api.route('/persons', personRoutes);
   api.route('/unions', unionRoutes);
   api.route('/relatives', relativeRoutes);
-  api.route('/invites', inviteRoutes);
+  api.route('/users', userRoutes);
   api.route('/', adminRoutes);
 
   // Đăng ký cuối cùng: mọi đường dẫn /api/* chưa khai báo trả 404 dạng JSON.

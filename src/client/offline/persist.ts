@@ -11,11 +11,11 @@ import type { KeyValueStore } from './kv-store';
  * - Khóa `tree`: toàn bộ TreeData, chỉ ghi lại khi dữ liệu đổi.
  * - Khóa `meta`: người đang đăng nhập, phiên bản cây và lần cuối xác nhận với máy chủ.
  *
- * Đăng xuất, hết phiên hoặc bị bỏ quyền (máy chủ trả `user` null hoặc `role` null)
- * thì xóa sạch.
+ * Đăng xuất, hết phiên hoặc tài khoản bị xóa (máy chủ trả `user` null) thì xóa sạch.
  */
 
-const FORMAT = 1;
+/** 2: đổi đăng nhập Google sang tên đăng nhập (MeResponse đổi dạng), bỏ bản lưu cũ. */
+const FORMAT = 2;
 
 interface OfflineMeta {
   format: number;

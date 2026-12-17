@@ -1,7 +1,7 @@
 import { env } from 'cloudflare:workers';
 import { describe, expect, it } from 'vitest';
 import type { CalendarLinkResponse } from '../shared/api';
-import { addPerson, call, callPath, expectJson, VIEWER_EMAIL } from './test/helpers';
+import { addPerson, call, callPath, expectJson, VIEWER_USERNAME } from './test/helpers';
 
 const getLink = (role: 'admin' | 'viewer' = 'viewer') =>
   expectJson<CalendarLinkResponse>(call('GET', '/me/calendar-token', { role }), 200);
@@ -107,22 +107,22 @@ describe('GET /cal/<token>.ics', () => {
     expect(await all.text()).toContain(other.fullName);
   });
 
-  it('token sai hoặc người dùng đã bị bỏ mời: 404', async () => {
+  it('token sai hoặc tài khoản đã bị xóa: 404', async () => {
     expect((await feed('khong-hop-le')).status).toBe(404);
     expect((await feed('A'.repeat(32))).status).toBe(404);
     expect((await callPath('/cal/abc')).status).toBe(404);
 
     const { token } = (await renew()).calendar!;
     expect((await feed(token)).status).toBe(200);
-    await expectJson(call('DELETE', `/invites/${encodeURIComponent(VIEWER_EMAIL)}`), 200);
+    await expectJson(call('DELETE', `/users/${VIEWER_USERNAME}`), 200);
     expect((await feed(token)).status).toBe(404);
     const rows = await env.DB.prepare('SELECT COUNT(*) AS n FROM calendar_tokens').first<{ n: number }>();
     expect(rows?.n).toBe(0);
   });
 
-  it('token của email chưa được mời (ví dụ còn sót lại) không dùng được', async () => {
-    await env.DB.prepare('INSERT INTO calendar_tokens (token, email, created_at) VALUES (?, ?, 0)')
-      .bind('B'.repeat(32), 'nguoi-la@example.com')
+  it('token của tài khoản không còn (ví dụ còn sót lại) không dùng được', async () => {
+    await env.DB.prepare('INSERT INTO calendar_tokens (token, username, created_at) VALUES (?, ?, 0)')
+      .bind('B'.repeat(32), 'nguoi.la')
       .run();
     expect((await feed('B'.repeat(32))).status).toBe(404);
   });

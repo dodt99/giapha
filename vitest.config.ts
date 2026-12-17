@@ -18,10 +18,10 @@ export default defineConfig({
             miniflare: {
               bindings: {
                 TEST_MIGRATIONS: await readD1Migrations('./migrations'),
-                ADMIN_EMAIL: 'Admin@Example.com',
+                // Chữ hoa để kiểm tra không phân biệt hoa thường; mật khẩu có dấu để kiểm tra chuẩn hóa Unicode
+                ADMIN_USERNAME: 'Admin',
+                ADMIN_PASSWORD: 'Mật khẩu gốc 123',
                 BETTER_AUTH_SECRET: 'test-secret-for-vitest-only-0123456789abcdef',
-                GOOGLE_CLIENT_ID: 'test-client-id.apps.googleusercontent.com',
-                GOOGLE_CLIENT_SECRET: 'test-client-secret',
               },
             },
           })),

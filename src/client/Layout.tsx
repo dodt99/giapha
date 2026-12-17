@@ -7,7 +7,6 @@ import { Button, CenteredPage, ErrorBox, Loading } from './components/ui';
 import { formatDateTime } from './format';
 import { useOffline } from './offline/network';
 import { LoginPage } from './pages/LoginPage';
-import { NotInvitedPage } from './pages/NotInvitedPage';
 import { treeQueryKey, useTree } from './queries';
 
 /** Trang chiếm trọn phần dưới thanh trên cùng (phả đồ): khai báo `handle: { fullBleed: true }` ở route. */
@@ -15,7 +14,7 @@ function useFullBleed(): boolean {
   return useMatches().some((m) => (m.handle as { fullBleed?: boolean } | undefined)?.fullBleed);
 }
 
-/** Khung chung: chỉ hiện nội dung khi đã đăng nhập và được mời. */
+/** Khung chung: chỉ hiện nội dung khi đã đăng nhập. */
 export function Layout() {
   const me = useMe();
   const fullBleed = useFullBleed();
@@ -41,11 +40,9 @@ export function Layout() {
     );
   }
 
-  const { user } = me.data;
-  if (!user) return <LoginPage />;
-  if (!user.role) return <NotInvitedPage email={user.email} />;
+  const current = me.data.user;
+  if (!current) return <LoginPage />;
 
-  const current: CurrentUser = { ...user, role: user.role };
   return (
     <CurrentUserContext value={current}>
       <div className={`bg-brand-50 text-stone-900 ${fullBleed ? 'flex h-dvh flex-col' : 'min-h-dvh'}`}>
@@ -135,17 +132,15 @@ function Header({ user }: { user: CurrentUser }) {
           )}
         </nav>
         <div className="ml-auto flex items-center gap-3 text-sm">
-          {user.image && (
-            <img
-              src={user.image}
-              alt=""
-              referrerPolicy="no-referrer"
-              className="size-8 rounded-full ring-2 ring-amber-100/40"
-            />
-          )}
-          <span className="hidden max-w-48 truncate sm:inline" title={user.email}>
-            {user.name || user.email}
-          </span>
+          <NavLink
+            to="/tai-khoan"
+            title={`Tài khoản: ${user.username}`}
+            className={({ isActive }) =>
+              `max-w-32 truncate rounded-md px-2 py-1.5 sm:max-w-48 underline-offset-4 hover:underline ${isActive ? 'bg-brand-900/60 text-white' : ''}`
+            }
+          >
+            {user.name || user.username}
+          </NavLink>
           <button
             type="button"
             onClick={logout}

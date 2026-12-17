@@ -9,7 +9,7 @@ import { auditLog, meta } from '../db/schema';
 export type Statement = BatchItem<'sqlite'>;
 
 export interface AuditInput {
-  entity: 'person' | 'union' | 'union_child' | 'settings' | 'invite';
+  entity: 'person' | 'union' | 'union_child' | 'settings' | 'user';
   entityId: string;
   action: 'create' | 'update' | 'delete';
   before?: unknown;
@@ -57,7 +57,7 @@ export function changesFromAudits(audits: AuditInput[]): TreeChanges {
       case 'settings':
         settings = a.after as Settings;
         break;
-      case 'invite':
+      case 'user':
         break;
     }
   }
@@ -109,7 +109,7 @@ export async function commit(
 }
 
 /**
- * Ghi thay đổi không thuộc dữ liệu gia phả (ví dụ lời mời): câu lệnh và nhật ký
+ * Ghi thay đổi không thuộc dữ liệu gia phả (ví dụ tài khoản): câu lệnh và nhật ký
  * trong cùng một batch, không tăng data_version.
  */
 export async function commitWithoutVersion(
