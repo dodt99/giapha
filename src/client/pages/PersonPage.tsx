@@ -1,5 +1,5 @@
 import { useState, type ReactNode } from 'react';
-import { Link, useLocation, useNavigate, useParams } from 'react-router';
+import { useLocation, useNavigate, useParams } from 'react-router';
 import { formatFlexDateWithEquivalent } from '../../shared/flexdate';
 import {
   biologicalParentsOf,
@@ -15,9 +15,10 @@ import {
 import type { Person, Union, UnionChild } from '../../shared/types';
 import { errorMessage } from '../api';
 import { useCanEdit } from '../auth';
+import { useConfirm } from '../components/confirm-context';
 import { ChildLinkDialog, UnionDialog } from '../components/RelationDialogs';
-import { Badge, PersonLink, TreeGate } from '../components/tree';
-import { Button, Card, ErrorBox, Notice } from '../components/ui';
+import { Avatar, Badge, PersonLink, TreeGate } from '../components/tree';
+import { Button, ButtonLink, Card, CardTitle, ErrorBox, Notice } from '../components/ui';
 import { capitalize, daysUntilText, formatSolar, gioAnchorText, gioInfo, weekdayOf } from '../format';
 import { useDeletePerson, useDeleteUnion, useRemoveChildLink, useUpdateSettings } from '../mutations';
 import { NotFoundPage } from './NotFoundPage';
@@ -42,30 +43,33 @@ function SmallAction({ children, onClick, danger = false }: { children: ReactNod
     <button
       type="button"
       onClick={onClick}
-      className={`rounded px-1.5 py-0.5 text-sm underline-offset-2 hover:underline ${danger ? 'text-red-700' : 'text-brand-700'}`}
+      className={`rounded-lg px-2.5 py-1.5 text-sm transition-colors focus-visible:outline-2 focus-visible:outline-stone-900 ${
+        danger ? 'text-red-700 hover:bg-red-50' : 'text-stone-500 hover:bg-stone-100 hover:text-stone-900'
+      }`}
     >
       {children}
     </button>
   );
 }
 
-function SmallLink({ to, children }: { to: string; children: ReactNode }) {
-  return (
-    <Link
-      to={to}
-      className="inline-block rounded-lg px-3 py-1.5 text-sm font-medium text-brand-800 ring-1 ring-brand-700/30 hover:bg-brand-50"
-    >
-      {children}
-    </Link>
-  );
-}
+const SmallLink = (props: { to: string; children: ReactNode }) => <ButtonLink variant="secondary" size="sm" {...props} />;
 
-function Section({ title, children, actions }: { title: string; children: ReactNode; actions?: ReactNode }) {
+function Section({
+  title,
+  children,
+  actions,
+  className = '',
+}: {
+  title: string;
+  children: ReactNode;
+  actions?: ReactNode;
+  className?: string;
+}) {
   return (
-    <Card className="space-y-3">
-      <h2 className="text-lg font-semibold text-brand-900">{title}</h2>
+    <Card className={`space-y-4 ${className}`}>
+      <CardTitle>{title}</CardTitle>
       {children}
-      {actions && <div className="flex flex-wrap gap-2 pt-1">{actions}</div>}
+      {actions && <div className="flex flex-wrap gap-2">{actions}</div>}
     </Card>
   );
 }
@@ -84,6 +88,7 @@ function Profile({ person, index }: { person: Person; index: TreeIndex }) {
   const deleteUnion = useDeleteUnion();
   const removeChild = useRemoveChildLink();
   const updateSettings = useUpdateSettings();
+  const confirm = useConfirm();
 
   const onError = (err: unknown) => setError(errorMessage(err));
 
@@ -136,268 +141,236 @@ function Profile({ person, index }: { person: Person; index: TreeIndex }) {
   /** Số cuộc hôn nhân đủ hai người (để biết có cần ghi "vợ cả", "vợ hai"). */
   const coupleCount = unions.filter((u) => u.partner2Id !== null).length;
 
-  function confirmDeletePerson() {
-    if (
-      window.confirm(
-        `Xóa ${person.fullName} khỏi gia phả?\n\nCác quan hệ vợ chồng, cha mẹ – con của người này cũng bị gỡ (những người khác vẫn giữ nguyên). Thao tác được ghi vào nhật ký.`,
-      )
-    ) {
-      deletePerson.mutate(person.id, { onError });
-    }
+  async function confirmDeletePerson() {
+    const ok = await confirm({
+      title: `Xóa ${person.fullName} khỏi gia phả?`,
+      body: 'Các quan hệ vợ chồng, cha mẹ – con của người này cũng bị gỡ (những người khác vẫn giữ nguyên). Thao tác được ghi vào nhật ký.',
+      action: 'Xóa',
+      danger: true,
+    });
+    if (ok) deletePerson.mutate(person.id, { onError });
   }
 
-  function confirmSetRoot() {
-    const text = index.root
-      ? `Đổi thủy tổ từ ${index.root.fullName} sang ${person.fullName}? Đời của mọi người sẽ được tính lại.`
-      : `Chọn ${person.fullName} làm thủy tổ (đời 1)?`;
-    if (window.confirm(text)) updateSettings.mutate({ rootPersonId: person.id }, { onError });
+  async function confirmSetRoot() {
+    const ok = await confirm(
+      index.root
+        ? {
+            title: `Đổi thủy tổ sang ${person.fullName}?`,
+            body: `Thủy tổ hiện tại là ${index.root.fullName}. Đời của mọi người sẽ được tính lại.`,
+            action: 'Đổi thủy tổ',
+          }
+        : { title: `Chọn ${person.fullName} làm thủy tổ (đời 1)?`, action: 'Chọn' },
+    );
+    if (ok) updateSettings.mutate({ rootPersonId: person.id }, { onError });
+  }
+
+  /** Gỡ một người con khỏi một cặp cha mẹ (cả hai người vẫn còn trong gia phả). */
+  async function confirmUnlink(link: UnionChild, title: string) {
+    const ok = await confirm({ title, body: 'Mọi người liên quan vẫn còn trong gia phả.', action: 'Gỡ', danger: true });
+    if (ok) removeChild.mutate({ unionId: link.unionId, childId: link.childId }, { onError });
+  }
+
+  async function confirmDeleteUnion(u: Union, spouse: Person | undefined, childCount: number) {
+    const ok = await confirm({
+      title: spouse
+        ? `Xóa quan hệ vợ chồng giữa ${person.fullName} và ${spouse.fullName}?`
+        : `Xóa nhóm “con với người chưa rõ” của ${person.fullName}?`,
+      body:
+        childCount > 0
+          ? `${childCount} người con sẽ không còn gắn với cặp này (vẫn còn trong gia phả).`
+          : 'Mọi người liên quan vẫn còn trong gia phả.',
+      action: 'Xóa',
+      danger: true,
+    });
+    if (ok) deleteUnion.mutate(u.id, { onError });
   }
 
   return (
-    <article className="space-y-5">
-      <header className="space-y-2">
-        <h1 className="text-2xl font-bold text-brand-900">{person.fullName}</h1>
-        {person.commonName && <p className="text-lg text-stone-700">{person.commonName}</p>}
-        <div className="flex flex-wrap gap-2">
-          {isRoot ? (
-            <Badge tone="brand">Thủy tổ · đời 1</Badge>
-          ) : gen !== undefined ? (
-            <Badge tone="brand">Đời {gen}</Badge>
-          ) : index.root ? (
-            <Badge tone="amber">Chưa nối với thủy tổ</Badge>
-          ) : null}
-          {person.living === 'deceased' && <Badge>Đã mất</Badge>}
-          {person.living === 'alive' && <Badge>Còn sống</Badge>}
-        </div>
-        <div className="flex flex-wrap gap-2 pt-1">
-          {gen !== undefined && <SmallLink to={`/pha-do?nguoi=${person.id}`}>Xem trên phả đồ</SmallLink>}
-          <SmallLink to={`/pha-do/${person.id}`}>Phả đồ quanh người này</SmallLink>
-        </div>
-        {isAdmin && (
-          <div className="flex flex-wrap gap-2">
-            <SmallLink to={`${base}/sua`}>Sửa thông tin</SmallLink>
-            <SmallLink to={`${base}/them/vo-chong`}>Thêm vợ/chồng</SmallLink>
-            <SmallLink to={`${base}/them/con${unions.length ? '' : '?voi=khong-ro'}`}>Thêm con</SmallLink>
-            {canAddBioParent && <SmallLink to={`${base}/them/cha-me`}>Thêm cha/mẹ</SmallLink>}
+    <article className="space-y-6">
+      <header className="space-y-5">
+        <div className="flex items-center gap-4 sm:gap-5">
+          <Avatar person={person} large />
+          <div className="min-w-0 space-y-1.5">
+            <h1 className="text-[1.75rem] leading-tight font-semibold tracking-tight">{person.fullName}</h1>
+            <div className="flex flex-wrap items-center gap-2">
+              {person.commonName && <span className="mr-1 text-stone-600">{person.commonName}</span>}
+              {isRoot ? (
+                <Badge tone="brand">Thủy tổ · đời 1</Badge>
+              ) : gen !== undefined ? (
+                <Badge tone="brand">Đời {gen}</Badge>
+              ) : index.root ? (
+                <Badge tone="amber">Chưa nối với thủy tổ</Badge>
+              ) : null}
+              {person.living === 'deceased' && <Badge>Đã mất</Badge>}
+              {person.living === 'alive' && <Badge>Còn sống</Badge>}
+            </div>
           </div>
-        )}
+        </div>
+        <div className="flex flex-wrap gap-2">
+          {gen !== undefined && (
+            <ButtonLink size="sm" to={`/pha-do?nguoi=${person.id}`}>
+              Xem trên phả đồ
+            </ButtonLink>
+          )}
+          <SmallLink to={`/pha-do/${person.id}`}>Phả đồ quanh người này</SmallLink>
+          {isAdmin && <SmallLink to={`${base}/sua`}>Sửa thông tin</SmallLink>}
+        </div>
       </header>
 
       {error && <ErrorBox>{error}</ErrorBox>}
       {flash && !error && <Notice>{flash}</Notice>}
 
-      <Section title="Thông tin">
-        <dl className="grid gap-x-6 gap-y-2 sm:grid-cols-[10rem_1fr]">
-          {info.map(([label, value]) => (
-            <div key={label} className="contents">
-              <dt className="text-stone-500">{label}</dt>
-              <dd className="mb-2 sm:mb-0">{value}</dd>
-            </div>
-          ))}
-        </dl>
-        {person.notes && <p className="whitespace-pre-line border-t border-stone-200 pt-3">{person.notes}</p>}
-      </Section>
+      {/* Điện thoại: thông tin, cha mẹ, anh chị em, vợ chồng con. Màn hình rộng: hai cột. */}
+      <div className="flex flex-col gap-5 lg:grid lg:grid-cols-[minmax(0,1fr)_21rem] lg:items-start">
+        <div className="contents lg:block lg:space-y-5">
+          <Section title="Thông tin" className="order-1">
+            <dl className="grid gap-x-6 gap-y-3 sm:grid-cols-[8rem_minmax(0,1fr)]">
+              {info.map(([label, value]) => (
+                <div key={label} className="sm:contents">
+                  <dt className="text-sm text-stone-500 sm:text-base">{label}</dt>
+                  <dd>{value}</dd>
+                </div>
+              ))}
+            </dl>
+            {person.notes && <p className="max-w-prose border-t border-stone-950/6 pt-4 whitespace-pre-line">{person.notes}</p>}
+          </Section>
 
-      <Section
-        title="Cha mẹ"
-        actions={
-          isAdmin && (
-            <>
-              {canAddBioParent &&
-                (knownBioParent ? (
-                  <SmallLink to={`${base}/them/cha-me?la=${knownBioParent.gender === 'female' ? 'cha' : 'me'}`}>
-                    Thêm {knownBioParent.gender === 'female' ? 'cha' : 'mẹ'}
-                  </SmallLink>
-                ) : (
-                  <>
-                    <SmallLink to={`${base}/them/cha-me?la=cha`}>Thêm cha</SmallLink>
-                    <SmallLink to={`${base}/them/cha-me?la=me`}>Thêm mẹ</SmallLink>
-                  </>
+          <Section
+            title="Vợ/chồng và con"
+            className="order-4"
+            actions={
+              isAdmin && (
+                <>
+                  <SmallLink to={`${base}/them/vo-chong`}>Thêm vợ/chồng</SmallLink>
+                  {unions.length === 0 && <SmallLink to={`${base}/them/con?voi=khong-ro`}>Thêm con</SmallLink>}
+                </>
+              )
+            }
+          >
+            {unions.length === 0 ? (
+              <p className="text-stone-500">Chưa có thông tin vợ/chồng.</p>
+            ) : (
+              <ul className="divide-y divide-stone-950/6 border-b border-stone-950/6">
+                {unions.map((u) => (
+                  <UnionItem
+                    key={u.id}
+                    union={u}
+                    person={person}
+                    index={index}
+                    coupleCount={coupleCount}
+                    onEdit={() => setDialog({ type: 'union', union: u })}
+                    onDelete={(spouse, childCount) => void confirmDeleteUnion(u, spouse, childCount)}
+                    onEditChild={(link) => setDialog({ type: 'child', link })}
+                    onUnlinkChild={(link, child) =>
+                      void confirmUnlink(link, `Gỡ ${child.fullName} khỏi danh sách con của cặp này?`)
+                    }
+                  />
                 ))}
-              <SmallLink to={`${base}/them/cha-me?loai=nuoi`}>Thêm cha/mẹ nuôi</SmallLink>
-            </>
-          )
-        }
-      >
-        {parentLinks.length === 0 ? (
-          <p className="text-stone-500">Chưa có thông tin cha mẹ.</p>
-        ) : (
-          <ul className="space-y-3">
-            {parentLinks.map((link) => {
-              const u = index.union(link.unionId);
-              if (!u) return null;
-              const partners = [u.partner1Id, u.partner2Id]
-                .map((id) => (id ? index.person(id) : undefined))
-                .filter((p): p is Person => p !== undefined);
-              return (
-                <li key={link.unionId} className="space-y-1">
-                  {partners.map((p) => (
-                    <div key={p.id} className="flex flex-wrap items-baseline gap-x-2">
-                      <span className="w-24 shrink-0 text-stone-500">{parentLabel(p.gender, link.kind, bioIds.has(p.id))}</span>
-                      <PersonLink person={p} index={index} />
-                    </div>
-                  ))}
-                  <div className="flex flex-wrap items-center gap-x-2 text-sm text-stone-500">
-                    {link.kind !== 'biological' && <span>Là {CHILD_KIND_LABELS[link.kind]}</span>}
-                    {link.birthOrder && <span>Con thứ {link.birthOrder}</span>}
-                    {u.partner2Id === null && <span>Chưa rõ {partners[0]?.gender === 'female' ? 'cha' : 'mẹ'}</span>}
-                    {isAdmin && (
-                      <>
-                        <SmallAction onClick={() => setDialog({ type: 'child', link })}>Sửa</SmallAction>
-                        <SmallAction
-                          danger
-                          onClick={() => {
-                            if (window.confirm(`Gỡ liên kết ${person.fullName} là con của ${partners.map((p) => p.fullName).join(' và ')}?`)) {
-                              removeChild.mutate({ unionId: link.unionId, childId: person.id }, { onError });
-                            }
-                          }}
-                        >
-                          Gỡ liên kết
-                        </SmallAction>
-                      </>
-                    )}
-                  </div>
-                </li>
-              );
-            })}
-          </ul>
-        )}
-      </Section>
+              </ul>
+            )}
+          </Section>
+        </div>
 
-      {(siblings.full.length > 0 || siblings.half.length > 0) && (
-        <Section title="Anh chị em">
-          <ul className="space-y-1">
-            {siblings.full.map((p) => (
-              <li key={p.id}>
-                <PersonLink person={p} index={index} />
-              </li>
-            ))}
-            {siblings.half.map(({ person: p, via }) => (
-              <li key={p.id} className="flex flex-wrap items-baseline gap-x-2">
-                <PersonLink person={p} index={index} />
-                <span className="text-sm text-stone-500">
-                  (cùng {via.gender === 'female' ? 'mẹ' : via.gender === 'male' ? 'cha' : 'cha/mẹ'} khác{' '}
-                  {via.gender === 'female' ? 'cha' : via.gender === 'male' ? 'mẹ' : 'cha/mẹ'})
-                </span>
-              </li>
-            ))}
-          </ul>
-        </Section>
-      )}
-
-      <Section
-        title="Vợ/chồng và con"
-        actions={isAdmin && <SmallLink to={`${base}/them/vo-chong`}>Thêm vợ/chồng</SmallLink>}
-      >
-        {unions.length === 0 ? (
-          <p className="text-stone-500">Chưa có thông tin vợ/chồng.</p>
-        ) : (
-          <ul className="space-y-4">
-            {unions.map((u) => {
-              const spouseId = spouseOf(u, person.id);
-              const spouse = spouseId ? index.person(spouseId) : undefined;
-              const children = index.childrenOf(u.id);
-              const status = STATUS_TEXT[u.status];
-              return (
-                <li key={u.id} className="space-y-2 rounded-lg bg-stone-50 p-3 ring-1 ring-stone-200">
-                  <div className="flex flex-wrap items-baseline gap-x-2">
-                    {spouse ? (
-                      <>
-                        <span className="font-medium text-stone-600">
-                          {spouseLabel(spouse.gender, rankOf(u, person.id), coupleCount)}
-                        </span>
-                        <PersonLink person={spouse} index={index} />
-                      </>
+        <div className="contents lg:block lg:space-y-5">
+          <Section
+            title="Cha mẹ"
+            className="order-2"
+            actions={
+              isAdmin && (
+                <>
+                  {canAddBioParent &&
+                    (knownBioParent ? (
+                      <SmallLink to={`${base}/them/cha-me?la=${knownBioParent.gender === 'female' ? 'cha' : 'me'}`}>
+                        Thêm {knownBioParent.gender === 'female' ? 'cha' : 'mẹ'}
+                      </SmallLink>
                     ) : (
-                      <span className="text-stone-600">
-                        Con với người chưa rõ ({person.gender === 'male' ? 'mẹ' : person.gender === 'female' ? 'cha' : 'cha/mẹ'}{' '}
-                        chưa rõ)
-                      </span>
-                    )}
-                    {status && <span className="text-sm text-stone-500">· {status}</span>}
-                    {u.startDate && (
-                      <span className="text-sm text-stone-500">
-                        · cưới {formatFlexDateWithEquivalent(u.startDate, index.calendar)}
-                      </span>
-                    )}
-                  </div>
-                  {u.notes && <p className="whitespace-pre-line text-sm text-stone-600">{u.notes}</p>}
-                  {children.length > 0 ? (
-                    <ol className="space-y-1 pl-1">
-                      {children.map((link) => {
-                        const child = index.person(link.childId);
-                        if (!child) return null;
-                        return (
-                          <li key={link.childId} className="flex flex-wrap items-baseline gap-x-2">
-                            <span className="w-6 shrink-0 text-right text-stone-500">{link.birthOrder ?? '–'}.</span>
-                            <PersonLink person={child} index={index} />
-                            {link.kind !== 'biological' && (
-                              <span className="text-sm text-stone-500">({CHILD_KIND_LABELS[link.kind]})</span>
-                            )}
-                            {isAdmin && (
-                              <span className="text-sm">
-                                <SmallAction onClick={() => setDialog({ type: 'child', link })}>Sửa</SmallAction>
-                                <SmallAction
-                                  danger
-                                  onClick={() => {
-                                    if (window.confirm(`Gỡ ${child.fullName} khỏi danh sách con của cặp này? Người này vẫn còn trong gia phả.`)) {
-                                      removeChild.mutate({ unionId: u.id, childId: child.id }, { onError });
-                                    }
-                                  }}
-                                >
-                                  Gỡ
-                                </SmallAction>
-                              </span>
-                            )}
-                          </li>
-                        );
-                      })}
-                    </ol>
-                  ) : (
-                    <p className="text-sm text-stone-500">Chưa có con.</p>
-                  )}
-                  {isAdmin && (
-                    <div className="flex flex-wrap gap-2 pt-1">
-                      <SmallLink to={`${base}/them/con?voi=${spouseId ?? 'khong-ro'}`}>Thêm con</SmallLink>
-                      {!spouse && (
-                        <SmallLink to={`${base}/them/vo-chong?cap=${u.id}`}>
-                          Thêm {person.gender === 'male' ? 'mẹ' : person.gender === 'female' ? 'cha' : 'cha/mẹ'} của các con
-                        </SmallLink>
-                      )}
-                      <Button variant="secondary" className="px-3 py-1.5 text-sm" onClick={() => setDialog({ type: 'union', union: u })}>
-                        Sửa
-                      </Button>
-                      <Button
-                        variant="danger"
-                        className="px-3 py-1.5 text-sm"
-                        onClick={() => {
-                          const msg = spouse
-                            ? `Xóa quan hệ vợ chồng giữa ${person.fullName} và ${spouse.fullName}?`
-                            : `Xóa nhóm "con với người chưa rõ" của ${person.fullName}?`;
-                          if (window.confirm(`${msg}${children.length ? `\n\n${children.length} người con sẽ không còn gắn với cặp này (vẫn còn trong gia phả).` : ''}`)) {
-                            deleteUnion.mutate(u.id, { onError });
-                          }
-                        }}
-                      >
-                        Xóa
-                      </Button>
-                    </div>
-                  )}
-                </li>
-              );
-            })}
-          </ul>
-        )}
-      </Section>
+                      <>
+                        <SmallLink to={`${base}/them/cha-me?la=cha`}>Thêm cha</SmallLink>
+                        <SmallLink to={`${base}/them/cha-me?la=me`}>Thêm mẹ</SmallLink>
+                      </>
+                    ))}
+                  <SmallLink to={`${base}/them/cha-me?loai=nuoi`}>Thêm cha/mẹ nuôi</SmallLink>
+                </>
+              )
+            }
+          >
+            {parentLinks.length === 0 ? (
+              <p className="text-stone-500">Chưa có thông tin cha mẹ.</p>
+            ) : (
+              <ul className="space-y-5">
+                {parentLinks.map((link) => {
+                  const u = index.union(link.unionId);
+                  if (!u) return null;
+                  const partners = [u.partner1Id, u.partner2Id]
+                    .map((id) => (id ? index.person(id) : undefined))
+                    .filter((p): p is Person => p !== undefined);
+                  return (
+                    <li key={link.unionId} className="space-y-3">
+                      {partners.map((p) => (
+                        <div key={p.id}>
+                          <p className="text-sm text-stone-500">{parentLabel(p.gender, link.kind, bioIds.has(p.id))}</p>
+                          <PersonLink person={p} index={index} />
+                        </div>
+                      ))}
+                      <div className="flex flex-wrap items-center gap-x-2 text-sm text-stone-500">
+                        {link.kind !== 'biological' && <span>Là {CHILD_KIND_LABELS[link.kind]}</span>}
+                        {link.birthOrder && <span>Con thứ {link.birthOrder}</span>}
+                        {u.partner2Id === null && <span>Chưa rõ {partners[0]?.gender === 'female' ? 'cha' : 'mẹ'}</span>}
+                        {isAdmin && (
+                          <span className="ml-auto flex">
+                            <SmallAction onClick={() => setDialog({ type: 'child', link })}>Sửa</SmallAction>
+                            <SmallAction
+                              danger
+                              onClick={() =>
+                                void confirmUnlink(
+                                  link,
+                                  `Gỡ liên kết ${person.fullName} là con của ${partners.map((p) => p.fullName).join(' và ')}?`,
+                                )
+                              }
+                            >
+                              Gỡ liên kết
+                            </SmallAction>
+                          </span>
+                        )}
+                      </div>
+                    </li>
+                  );
+                })}
+              </ul>
+            )}
+          </Section>
+
+          {(siblings.full.length > 0 || siblings.half.length > 0) && (
+            <Section title="Anh chị em" className="order-3">
+              <ul className="space-y-2.5">
+                {siblings.full.map((p) => (
+                  <li key={p.id}>
+                    <PersonLink person={p} index={index} />
+                  </li>
+                ))}
+                {siblings.half.map(({ person: p, via }) => (
+                  <li key={p.id}>
+                    <PersonLink person={p} index={index} />
+                    <p className="pl-4 text-sm text-stone-500">
+                      cùng {via.gender === 'female' ? 'mẹ' : via.gender === 'male' ? 'cha' : 'cha/mẹ'} khác{' '}
+                      {via.gender === 'female' ? 'cha' : via.gender === 'male' ? 'mẹ' : 'cha/mẹ'}
+                    </p>
+                  </li>
+                ))}
+              </ul>
+            </Section>
+          )}
+        </div>
+      </div>
 
       {isAdmin && (
-        <div className="flex flex-wrap gap-3 border-t border-stone-200 pt-5">
+        <div className="flex flex-wrap gap-2 pt-2">
           {!isRoot && (
-            <Button variant="secondary" onClick={confirmSetRoot} disabled={updateSettings.isPending}>
+            <Button variant="secondary" size="sm" onClick={() => void confirmSetRoot()} disabled={updateSettings.isPending}>
               Đặt làm thủy tổ
             </Button>
           )}
-          <Button variant="danger" onClick={confirmDeletePerson} disabled={deletePerson.isPending}>
+          <Button variant="danger" size="sm" onClick={() => void confirmDeletePerson()} disabled={deletePerson.isPending}>
             Xóa người này
           </Button>
         </div>
@@ -408,5 +381,98 @@ function Profile({ person, index }: { person: Person; index: TreeIndex }) {
       )}
       {dialog?.type === 'child' && <ChildLinkDialog link={dialog.link} index={index} onClose={() => setDialog(null)} />}
     </article>
+  );
+}
+
+/** Một cuộc hôn nhân (hoặc nhóm con chưa rõ cha/mẹ kia) cùng các con. */
+function UnionItem({
+  union: u,
+  person,
+  index,
+  coupleCount,
+  onEdit,
+  onDelete,
+  onEditChild,
+  onUnlinkChild,
+}: {
+  union: Union;
+  person: Person;
+  index: TreeIndex;
+  coupleCount: number;
+  onEdit: () => void;
+  onDelete: (spouse: Person | undefined, childCount: number) => void;
+  onEditChild: (link: UnionChild) => void;
+  onUnlinkChild: (link: UnionChild, child: Person) => void;
+}) {
+  const isAdmin = useCanEdit();
+  const base = `/nguoi/${person.id}`;
+  const spouseId = spouseOf(u, person.id);
+  const spouse = spouseId ? index.person(spouseId) : undefined;
+  const children = index.childrenOf(u.id);
+  const status = STATUS_TEXT[u.status];
+  /** "mẹ" nếu người đang xem là cha, và ngược lại. */
+  const otherParent = person.gender === 'male' ? 'mẹ' : person.gender === 'female' ? 'cha' : 'cha/mẹ';
+  const facts = [status, u.startDate && `cưới ${formatFlexDateWithEquivalent(u.startDate, index.calendar)}`].filter(Boolean);
+
+  return (
+    <li className="space-y-3 py-5 first:pt-0">
+      <div>
+        {spouse ? (
+          <>
+            <p className="text-sm text-stone-500">{spouseLabel(spouse.gender, rankOf(u, person.id), coupleCount)}</p>
+            <PersonLink person={spouse} index={index} />
+          </>
+        ) : (
+          <p className="text-stone-600">
+            Con với người chưa rõ ({otherParent} chưa rõ)
+          </p>
+        )}
+        {facts.length > 0 && <p className="text-sm text-stone-500">{capitalize(facts.join(' · '))}</p>}
+      </div>
+      {u.notes && <p className="text-sm whitespace-pre-line text-stone-600">{u.notes}</p>}
+      {children.length > 0 ? (
+        <ol className="space-y-1">
+          {children.map((link) => {
+            const child = index.person(link.childId);
+            if (!child) return null;
+            return (
+              <li key={link.childId} className="flex items-baseline gap-3">
+                <span className="w-4 shrink-0 text-right text-sm text-stone-500 tabular-nums">{link.birthOrder ?? '–'}</span>
+                <span className="min-w-0 flex-1 py-1">
+                  <PersonLink person={child} index={index} />
+                  {link.kind !== 'biological' && (
+                    <span className="ml-2 text-sm text-stone-500">{CHILD_KIND_LABELS[link.kind]}</span>
+                  )}
+                </span>
+                {isAdmin && (
+                  <span className="flex shrink-0">
+                    <SmallAction onClick={() => onEditChild(link)}>Sửa</SmallAction>
+                    <SmallAction danger onClick={() => onUnlinkChild(link, child)}>
+                      Gỡ
+                    </SmallAction>
+                  </span>
+                )}
+              </li>
+            );
+          })}
+        </ol>
+      ) : (
+        <p className="text-sm text-stone-500">Chưa có con.</p>
+      )}
+      {isAdmin && (
+        <div className="flex flex-wrap gap-2">
+          <SmallLink to={`${base}/them/con?voi=${spouseId ?? 'khong-ro'}`}>Thêm con</SmallLink>
+          {!spouse && (
+            <SmallLink to={`${base}/them/vo-chong?cap=${u.id}`}>Thêm {otherParent} của các con</SmallLink>
+          )}
+          <Button variant="quiet" size="sm" onClick={onEdit}>
+            Sửa {spouse ? 'hôn nhân' : 'nhóm này'}
+          </Button>
+          <Button variant="danger" size="sm" onClick={() => onDelete(spouse, children.length)}>
+            Xóa
+          </Button>
+        </div>
+      )}
+    </li>
   );
 }

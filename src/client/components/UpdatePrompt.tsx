@@ -24,10 +24,10 @@ export function UpdatePrompt() {
 
   if (!needRefresh && !offlineReady) return null;
   return (
-    <div className="fixed inset-x-0 bottom-0 z-50 flex justify-center p-3 sm:justify-end">
+    <div className="pointer-events-none fixed inset-x-0 bottom-[calc(3.75rem+env(safe-area-inset-bottom))] z-50 flex justify-center p-3 sm:bottom-0 sm:justify-end sm:p-5">
       <div
         role="status"
-        className="w-full max-w-sm space-y-3 rounded-xl bg-white p-4 text-stone-900 shadow-lg ring-1 ring-stone-200"
+        className="pointer-events-auto w-full max-w-sm animate-rise space-y-3 rounded-2xl bg-white p-5 shadow-xl ring-1 ring-stone-950/8"
       >
         {needRefresh ? (
           <>
@@ -36,17 +36,17 @@ export function UpdatePrompt() {
               cập nhật.
             </p>
             <div className="flex justify-end gap-2">
-              <Button variant="secondary" onClick={() => setNeedRefresh(false)}>
+              <Button variant="quiet" size="sm" onClick={() => setNeedRefresh(false)}>
                 Để sau
               </Button>
-              <Button onClick={() => void updateServiceWorker(true)}>Cập nhật</Button>
+              <Button size="sm" onClick={() => void updateServiceWorker(true)}>Cập nhật</Button>
             </div>
           </>
         ) : (
           <>
             <p>App đã sẵn sàng: lần sau không có mạng vẫn mở được để xem gia phả.</p>
             <div className="flex justify-end">
-              <Button variant="secondary" onClick={() => setOfflineReady(false)}>
+              <Button variant="secondary" size="sm" onClick={() => setOfflineReady(false)}>
                 Đóng
               </Button>
             </div>

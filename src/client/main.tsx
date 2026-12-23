@@ -4,6 +4,7 @@ import { createRoot } from 'react-dom/client';
 import { RouterProvider } from 'react-router';
 import { ApiRequestError } from './api';
 import { meQueryKey } from './auth';
+import { ConfirmProvider } from './components/ConfirmProvider';
 import { UpdatePrompt } from './components/UpdatePrompt';
 import './index.css';
 import { openKeyValueStore } from './offline/kv-store';
@@ -54,7 +55,9 @@ await startOffline();
 createRoot(document.getElementById('root')!).render(
   <StrictMode>
     <QueryClientProvider client={queryClient}>
-      <RouterProvider router={router} />
+      <ConfirmProvider>
+        <RouterProvider router={router} />
+      </ConfirmProvider>
       <UpdatePrompt />
     </QueryClientProvider>
   </StrictMode>,

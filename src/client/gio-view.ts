@@ -1,6 +1,15 @@
 /** Phần tính toán của trang Ngày giỗ (không phụ thuộc React), để test riêng. */
-import type { GioEntry } from '../shared/gio-list';
-import { addDays, daysInSolarMonth, formatIsoDate, solarToJd, type SolarDate } from '../shared/lunar';
+import { formatSolar, weekdayOf, type GioEntry } from '../shared/gio-list';
+import {
+  addDays,
+  canChiOfYear,
+  daysInSolarMonth,
+  formatIsoDate,
+  solarToJd,
+  solarToLunar,
+  type CalendarOptions,
+  type SolarDate,
+} from '../shared/lunar';
 
 export type GioView = '30' | '90' | 'thang';
 
@@ -21,6 +30,13 @@ export function readGioParams(params: URLSearchParams, today: SolarDate): GioPar
   const m = match ? Number(match[2]) : NaN;
   const month = y >= 1800 && y <= 2199 && m >= 1 && m <= 12 ? { y, m } : { y: today.y, m: today.m };
   return { view, month, chi: params.get('chi') || null };
+}
+
+/** "Thứ tư, 23/12/2026 · ngày 15 tháng 11 năm Bính Ngọ âm lịch". */
+export function fullDateText(date: SolarDate, calendar: CalendarOptions): string {
+  const l = solarToLunar(date, calendar);
+  const lunar = l ? ` · ngày ${l.d} tháng ${l.m}${l.leap ? ' nhuận' : ''} năm ${canChiOfYear(l.y)} âm lịch` : '';
+  return `${weekdayOf(date)}, ${formatSolar(date)}${lunar}`;
 }
 
 export const monthParam = ({ y, m }: { y: number; m: number }) => `${y}-${String(m).padStart(2, '0')}`;

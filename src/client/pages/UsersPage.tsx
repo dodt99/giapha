@@ -3,8 +3,9 @@ import { useState, type FormEvent, type ReactNode } from 'react';
 import { passwordSchema, userCreateSchema, type Role, type UserAccount } from '../../shared/api';
 import { apiFetch, errorMessage } from '../api';
 import { ROLE_LABELS, useCurrentUser } from '../auth';
-import { Field, Select, TextInput } from '../components/form';
-import { Button, Card, ErrorBox, Loading, Notice } from '../components/ui';
+import { useConfirm } from '../components/confirm-context';
+import { Field, inputBaseClass, Select, TextInput } from '../components/form';
+import { Button, Card, CardTitle, ErrorBox, Loading, Notice, PageHeader } from '../components/ui';
 import { randomPassword } from '../password';
 import { usersQueryKey, useUsers } from '../queries';
 
@@ -36,14 +37,11 @@ function UsersAdmin({ me }: { me: string }) {
   const users = useUsers();
 
   return (
-    <section className="space-y-6">
-      <div className="space-y-2">
-        <h1 className="text-2xl font-bold text-brand-900">Người dùng</h1>
-        <p className="text-stone-700">
-          Chỉ những người có tài khoản ở đây mới đăng nhập xem được gia phả. Tạo tài khoản rồi gửi tên đăng nhập và mật
-          khẩu cho người đó; ai quên mật khẩu thì đặt lại mật khẩu mới.
-        </p>
-      </div>
+    <section className="mx-auto max-w-3xl space-y-5">
+      <PageHeader
+        title="Người dùng"
+        sub="Chỉ những người có tài khoản ở đây mới đăng nhập xem được gia phả. Tạo tài khoản rồi gửi tên đăng nhập và mật khẩu cho người đó; ai quên mật khẩu thì đặt lại mật khẩu mới."
+      />
 
       <CreateUserForm />
 
@@ -51,9 +49,9 @@ function UsersAdmin({ me }: { me: string }) {
       {users.isError && <ErrorBox>{errorMessage(users.error)}</ErrorBox>}
       {users.data && (
         <Card padded={false} className="overflow-hidden">
-          <ul className="divide-y divide-stone-200">
+          <ul className="divide-y divide-stone-950/6">
             {users.data.ownerUsername && (
-              <li className="flex flex-wrap items-center gap-x-4 gap-y-1 px-5 py-3">
+              <li className="flex flex-wrap items-center gap-x-4 gap-y-1 px-5 py-4 sm:px-6">
                 <span className="min-w-0 basis-full break-all font-medium sm:basis-auto sm:flex-1">
                   {users.data.ownerUsername}
                   {users.data.ownerUsername === me && <span className="ml-2 text-sm font-normal text-stone-500">(bạn)</span>}
@@ -66,7 +64,7 @@ function UsersAdmin({ me }: { me: string }) {
             ))}
           </ul>
           {users.data.users.length === 0 && (
-            <p className="border-t border-stone-200 px-5 py-4 text-stone-600">Chưa tạo tài khoản cho ai.</p>
+            <p className="border-t border-stone-950/6 px-5 py-4 text-stone-600 sm:px-6">Chưa tạo tài khoản cho ai.</p>
           )}
         </Card>
       )}
@@ -131,7 +129,7 @@ function CreateUserForm() {
   return (
     <Card>
       <form onSubmit={submit} className="space-y-4" noValidate>
-        <h2 className="text-lg font-semibold">Tạo tài khoản</h2>
+        <CardTitle>Tạo tài khoản</CardTitle>
         <div className="grid gap-4 sm:grid-cols-2">
           <Field label="Tên đăng nhập" hint="Chữ không dấu, số, dấu chấm hoặc gạch dưới. Ví dụ: chu.ba">
             <TextInput
@@ -170,6 +168,7 @@ type Panel = 'password' | 'name' | null;
 
 function UserRow({ account, isMe }: { account: UserAccount; isMe: boolean }) {
   const queryClient = useQueryClient();
+  const confirm = useConfirm();
   const [error, setError] = useState<string | null>(null);
   const [panel, setPanel] = useState<Panel>(null);
   const [newPassword, setNewPassword] = useState('');
@@ -209,11 +208,16 @@ function UserRow({ account, isMe }: { account: UserAccount; isMe: boolean }) {
     if (next === 'name') setNewName(account.name);
   }
 
-  function confirmRemove() {
-    if (window.confirm(`Xóa tài khoản ${account.username}? Người đó sẽ không đăng nhập xem gia phả được nữa.`)) {
-      setError(null);
-      remove.mutate();
-    }
+  async function confirmRemove() {
+    const ok = await confirm({
+      title: `Xóa tài khoản ${account.username}?`,
+      body: 'Người đó sẽ không đăng nhập xem gia phả được nữa.',
+      action: 'Xóa tài khoản',
+      danger: true,
+    });
+    if (!ok) return;
+    setError(null);
+    remove.mutate();
   }
 
   function submitPassword(e: FormEvent) {
@@ -232,7 +236,7 @@ function UserRow({ account, isMe }: { account: UserAccount; isMe: boolean }) {
   }
 
   return (
-    <li className="space-y-3 px-5 py-3">
+    <li className="space-y-3 px-5 py-4 sm:px-6">
       <div className="flex flex-wrap items-center gap-x-4 gap-y-2">
         <div className="min-w-0 basis-full sm:basis-auto sm:flex-1">
           <p className="font-medium">
@@ -251,29 +255,29 @@ function UserRow({ account, isMe }: { account: UserAccount; isMe: boolean }) {
             setError(null);
             update.mutate({ role: e.target.value as Role });
           }}
-          className="flex-1 rounded-lg border border-stone-300 bg-white px-3 py-2 disabled:opacity-60 sm:flex-none"
+          className={`${inputBaseClass} select-arrow pr-9 flex-1 sm:flex-none`}
         >
           <option value="viewer">{ROLE_LABELS.viewer}</option>
           <option value="admin">{ROLE_LABELS.admin}</option>
         </select>
       </div>
       <div className="flex flex-wrap gap-2">
-        <Button variant="secondary" className="py-1.5 text-sm" onClick={() => open('name')} disabled={busy}>
+        <Button variant="secondary" size="sm" onClick={() => open('name')} disabled={busy}>
           Đổi tên
         </Button>
         {!isMe && (
           <>
-            <Button variant="secondary" className="py-1.5 text-sm" onClick={() => open('password')} disabled={busy}>
+            <Button variant="secondary" size="sm" onClick={() => open('password')} disabled={busy}>
               Đặt lại mật khẩu
             </Button>
-            <Button variant="danger" className="py-1.5 text-sm" onClick={confirmRemove} disabled={busy}>
+            <Button variant="danger" size="sm" onClick={() => void confirmRemove()} disabled={busy}>
               Xóa
             </Button>
           </>
         )}
       </div>
       {panel === 'name' && (
-        <form onSubmit={submitName} className="flex flex-col gap-2 sm:flex-row sm:items-end" noValidate>
+        <form onSubmit={submitName} className="flex animate-fade flex-col gap-2 sm:flex-row sm:items-end" noValidate>
           <Field label="Tên hiển thị" className="flex-1">
             <TextInput autoComplete="off" value={newName} onChange={(e) => setNewName(e.target.value)} />
           </Field>
@@ -281,14 +285,14 @@ function UserRow({ account, isMe }: { account: UserAccount; isMe: boolean }) {
             <Button type="submit" disabled={busy}>
               Lưu
             </Button>
-            <Button variant="secondary" onClick={() => setPanel(null)}>
+            <Button variant="quiet" onClick={() => setPanel(null)}>
               Hủy
             </Button>
           </div>
         </form>
       )}
       {panel === 'password' && (
-        <form onSubmit={submitPassword} className="space-y-2" noValidate>
+        <form onSubmit={submitPassword} className="animate-fade space-y-3" noValidate>
           <Field label="Mật khẩu mới" hint="Người đó sẽ bị đăng xuất khỏi mọi máy và đăng nhập lại bằng mật khẩu này.">
             <PasswordInput value={newPassword} onChange={setNewPassword} />
           </Field>
@@ -296,7 +300,7 @@ function UserRow({ account, isMe }: { account: UserAccount; isMe: boolean }) {
             <Button type="submit" disabled={busy}>
               Đặt mật khẩu
             </Button>
-            <Button variant="secondary" onClick={() => setPanel(null)}>
+            <Button variant="quiet" onClick={() => setPanel(null)}>
               Hủy
             </Button>
           </div>

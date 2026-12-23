@@ -114,6 +114,8 @@ Mở `https://giapha.<tên-của-bạn>.workers.dev/api/health`:
    - **Thêm thủy tổ** (đời 1), rồi thêm dần vợ/chồng và con cháu từ hồ sơ của từng người hoặc ngay trên phả đồ.
    - **Người dùng**: tạo tài khoản cho người trong họ.
 
+   Sau này mở lại **Cài đặt** và **Người dùng** từ menu ở tên mình, góc trên bên phải.
+
 Admin gốc luôn có quyền admin, không sửa hay xóa được trong trang Người dùng.
 
 - **Đổi mật khẩu (hoặc quên mật khẩu) của admin gốc:** khai báo lại `ADMIN_PASSWORD` bằng lệnh ở bước 5. Mật khẩu mới có hiệu lực ngay, mật khẩu cũ hết dùng được. Mật khẩu này không đổi trong app được.
@@ -126,7 +128,7 @@ Admin gốc luôn có quyền admin, không sửa hay xóa được trong trang 
    - **Tên hiển thị** (không bắt buộc): tên hiện trên app, ví dụ *Chú Ba*.
    - **Mật khẩu ban đầu**: app tạo sẵn một mật khẩu ngẫu nhiên dễ đọc (bấm **Tạo ngẫu nhiên** để đổi), hoặc tự gõ, ít nhất 8 ký tự.
    - **Quyền**: **Chỉ xem** (xem phả đồ, hồ sơ, ngày giỗ, tạo link lịch của riêng mình) hoặc **Quản trị (sửa được)** (sửa dữ liệu và quản lý tài khoản).
-2. Bấm **Tạo tài khoản**. App hiện tên đăng nhập và mật khẩu một lần: gửi riêng cho người đó kèm địa chỉ app (Zalo, tin nhắn, gọi điện…). Họ tự đổi mật khẩu ở trang **Tài khoản** (bấm vào tên mình ở góc trên).
+2. Bấm **Tạo tài khoản**. App hiện tên đăng nhập và mật khẩu một lần: gửi riêng cho người đó kèm địa chỉ app (Zalo, tin nhắn, gọi điện…). Họ tự đổi mật khẩu ở trang **Tài khoản** (bấm vào tên mình ở góc trên, chọn **Tài khoản**).
 3. Ai quên mật khẩu: vào **Người dùng** > **Đặt lại mật khẩu** ở dòng của người đó, gửi họ mật khẩu mới. Người đó bị đăng xuất khỏi mọi máy.
 4. Hướng dẫn họ cài app lên điện thoại để mở nhanh như ứng dụng và xem được khi mất mạng:
    - **Android (Chrome):** menu ⋮ > **Cài đặt ứng dụng** (hoặc **Thêm vào màn hình chính**).

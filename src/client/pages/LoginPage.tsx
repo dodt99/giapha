@@ -2,8 +2,8 @@ import { useQueryClient } from '@tanstack/react-query';
 import { useState, type FormEvent } from 'react';
 import { errorMessage } from '../api';
 import { signIn } from '../auth';
-import { Field, TextInput } from '../components/form';
-import { Button, Card, CenteredPage, ErrorBox, Spinner } from '../components/ui';
+import { Checkbox, Field, TextInput } from '../components/form';
+import { Button, CenteredPage, ErrorBox, Spinner } from '../components/ui';
 
 /** Hiện khi chưa đăng nhập, ở bất kỳ đường dẫn nào; đăng nhập xong ở lại đúng trang đó. */
 export function LoginPage() {
@@ -33,9 +33,9 @@ export function LoginPage() {
 
   return (
     <CenteredPage>
-      <Card className="space-y-5">
+      <div className="space-y-7">
         <div className="space-y-2 text-center">
-          <h1 className="text-xl font-semibold">Đăng nhập để xem gia phả</h1>
+          <h1 className="text-2xl font-semibold tracking-tight">Đăng nhập để xem gia phả</h1>
           <p className="text-stone-600">Dùng tên đăng nhập và mật khẩu admin của dòng họ đã tạo cho bạn.</p>
         </div>
         <form onSubmit={submit} className="space-y-4" noValidate>
@@ -61,23 +61,15 @@ export function LoginPage() {
               disabled={pending}
             />
           </Field>
-          <label className="flex items-center gap-2 text-sm text-stone-700">
-            <input
-              type="checkbox"
-              checked={showPassword}
-              onChange={(e) => setShowPassword(e.target.checked)}
-              className="size-4 accent-brand-700"
-            />
-            Hiện mật khẩu
-          </label>
+          <Checkbox label="Hiện mật khẩu" checked={showPassword} onChange={(e) => setShowPassword(e.target.checked)} />
           {error && <ErrorBox>{error}</ErrorBox>}
-          <Button type="submit" className="w-full py-3 text-lg" disabled={pending}>
+          <Button type="submit" className="w-full" disabled={pending}>
             {pending && <Spinner />}
             Đăng nhập
           </Button>
         </form>
         <p className="text-center text-sm text-stone-500">Quên mật khẩu? Nhờ admin của dòng họ đặt lại mật khẩu mới.</p>
-      </Card>
+      </div>
     </CenteredPage>
   );
 }

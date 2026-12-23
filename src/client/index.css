@@ -1,29 +1,175 @@
 @import 'tailwindcss';
+@import '@fontsource/be-vietnam-pro/latin-400.css';
+@import '@fontsource/be-vietnam-pro/latin-500.css';
+@import '@fontsource/be-vietnam-pro/latin-600.css';
+@import '@fontsource/be-vietnam-pro/vietnamese-400.css';
+@import '@fontsource/be-vietnam-pro/vietnamese-500.css';
+@import '@fontsource/be-vietnam-pro/vietnamese-600.css';
 
+/*
+ * Dấu ~ của Be Vietnam Pro nhỏ và nằm cao, "~1802" (khoảng năm 1802) trông như "-1802":
+ * riêng dấu này lấy từ phông có sẵn trên máy.
+ */
+@font-face {
+  font-family: 'Dau nga';
+  src:
+    local('Arial'), local('Helvetica Neue'), local('Roboto'), local('Roboto-Regular'), local('Segoe UI'),
+    local('Noto Sans'), local('Liberation Sans'), local('DejaVu Sans');
+  unicode-range: U+7E;
+}
+
+/*
+ * Bảng màu: nền giấy trắng ngà và chữ màu mực (stone của Tailwind), nút chính màu then (đen),
+ * đỏ son (brand) chỉ làm điểm nhấn: logo, liên kết, ngày giỗ hôm nay.
+ */
 @theme {
-  --color-brand-50: #fff7ed;
-  --color-brand-100: #ffedd5;
-  --color-brand-700: #9a3412;
-  --color-brand-800: #7c2d12;
-  --color-brand-900: #431407;
+  --font-sans: 'Dau nga', 'Be Vietnam Pro', ui-sans-serif, system-ui, sans-serif;
+
+  --color-brand-50: #fbf4f2;
+  --color-brand-100: #f6e4df;
+  --color-brand-200: #ebc8c0;
+  --color-brand-600: #b03425;
+  --color-brand-700: #9c2a1c;
+  --color-brand-800: #7d2116;
+  --color-brand-900: #55160f;
+
+  /* Giới tính: chàm và sen. Cặp màu này vẫn phân biệt được với người mù màu. */
+  --color-nam: #235f96;
+  --color-nam-soft: #e6eef6;
+  --color-nu: #d86a8e;
+  --color-nu-soft: #fbe9ef;
+
+  --ease-smooth: cubic-bezier(0.22, 1, 0.36, 1);
+
+  --animate-fade: fade 0.25s ease-out both;
+  --animate-late: fade 0.3s ease-out 0.25s both;
+  --animate-pop: pop 0.18s var(--ease-smooth) both;
+  --animate-rise: rise 0.32s var(--ease-smooth) both;
+
+  @keyframes fade {
+    from {
+      opacity: 0;
+    }
+  }
+  @keyframes pop {
+    from {
+      opacity: 0;
+      transform: translateY(-4px) scale(0.97);
+    }
+  }
+  @keyframes rise {
+    from {
+      opacity: 0;
+      transform: translateY(24px);
+    }
+  }
+}
+
+@layer base {
+  html {
+    -webkit-tap-highlight-color: transparent;
+    /* Trang dài, trang ngắn đều chừa chỗ thanh cuộn để nội dung không xê dịch khi chuyển trang */
+    scrollbar-gutter: stable;
+  }
+  html:has([data-full-bleed]) {
+    scrollbar-gutter: auto;
+  }
+  body {
+    @apply bg-stone-50 text-stone-900 antialiased;
+  }
+  h1,
+  h2,
+  h3 {
+    text-wrap: balance;
+  }
+  a,
+  button,
+  label,
+  select,
+  summary {
+    touch-action: manipulation;
+  }
+  summary::-webkit-details-marker {
+    display: none;
+  }
+  dialog[open] {
+    animation: pop 0.22s var(--ease-smooth) both;
+  }
+  dialog[open]::backdrop {
+    animation: fade 0.22s ease-out both;
+  }
+}
+
+/* Mũi tên của ô chọn, thay cho mũi tên mặc định mỗi máy một kiểu */
+@utility select-arrow {
+  appearance: none;
+  background-image: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 20 20' fill='none' stroke='%2378716c' stroke-width='1.75' stroke-linecap='round' stroke-linejoin='round'%3E%3Cpath d='M6 8l4 4 4-4'/%3E%3C/svg%3E");
+  background-position: right 0.6rem center;
+  background-repeat: no-repeat;
+  background-size: 1.25rem;
+}
+
+/* Lề hai bên, chừa phần tai thỏ khi xoay ngang điện thoại */
+@utility gutter {
+  padding-left: max(1rem, env(safe-area-inset-left));
+  padding-right: max(1rem, env(safe-area-inset-right));
+}
+
+/* Chuyển trang: nội dung mờ dần rồi hiện, thanh điều hướng đứng yên, ô đánh dấu trang trượt sang mục mới */
+.vt-header {
+  view-transition-name: app-header;
+}
+.vt-tabbar {
+  view-transition-name: app-tabbar;
+}
+.vt-nav-pill {
+  view-transition-name: nav-pill;
+}
+::view-transition-old(root) {
+  animation: fade 0.1s ease-in reverse both;
+}
+::view-transition-new(root) {
+  animation: page-in 0.28s var(--ease-smooth) both;
+}
+::view-transition-group(nav-pill) {
+  animation-duration: 0.28s;
+  animation-timing-function: var(--ease-smooth);
+}
+@keyframes page-in {
+  from {
+    opacity: 0;
+    transform: translateY(8px);
+  }
 }
 
 /* Nháy sáng thẻ vừa tìm thấy trên phả đồ */
 @keyframes chart-flash {
   0%,
   100% {
-    box-shadow: 0 0 0 0 rgb(245 158 11 / 0);
+    box-shadow: 0 0 0 0 rgb(176 52 37 / 0);
   }
   30%,
   60% {
-    box-shadow: 0 0 0 7px rgb(245 158 11 / 0.6);
+    box-shadow: 0 0 0 7px rgb(176 52 37 / 0.28);
   }
 }
 .chart-flash {
   animation: chart-flash 1.4s ease-out 2;
 }
+
 @media (prefers-reduced-motion: reduce) {
-  .chart-flash {
-    animation: none;
+  *,
+  ::before,
+  ::after,
+  ::backdrop {
+    animation-duration: 0.01ms !important;
+    animation-delay: 0s !important;
+    animation-iteration-count: 1 !important;
+    transition-duration: 0.01ms !important;
+  }
+  ::view-transition-group(*),
+  ::view-transition-old(*),
+  ::view-transition-new(*) {
+    animation: none !important;
   }
 }

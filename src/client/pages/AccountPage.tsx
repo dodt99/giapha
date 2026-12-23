@@ -3,28 +3,28 @@ import { passwordSchema } from '../../shared/api';
 import { errorMessage } from '../api';
 import { changePassword, ROLE_LABELS, useCurrentUser } from '../auth';
 import { Field, TextInput } from '../components/form';
-import { Button, Card, ErrorBox, Notice } from '../components/ui';
+import { Button, Card, CardTitle, ErrorBox, Notice, PageHeader } from '../components/ui';
 
 /** Thông tin tài khoản của người đang đăng nhập, đổi mật khẩu. */
 export function AccountPage() {
   const user = useCurrentUser();
   return (
-    <section className="space-y-6">
-      <h1 className="text-2xl font-bold text-brand-900">Tài khoản</h1>
+    <section className="mx-auto max-w-2xl space-y-5">
+      <PageHeader title="Tài khoản" />
       <Card>
-        <dl className="grid grid-cols-[auto_1fr] gap-x-4 gap-y-2">
-          <dt className="text-stone-600">Tên đăng nhập</dt>
+        <dl className="grid grid-cols-[auto_1fr] gap-x-6 gap-y-3">
+          <dt className="text-stone-500">Tên đăng nhập</dt>
           <dd className="break-all font-medium">{user.username}</dd>
-          <dt className="text-stone-600">Tên hiển thị</dt>
+          <dt className="text-stone-500">Tên hiển thị</dt>
           <dd className="font-medium">{user.name}</dd>
-          <dt className="text-stone-600">Quyền</dt>
+          <dt className="text-stone-500">Quyền</dt>
           <dd className="font-medium">{user.owner ? 'Admin gốc' : ROLE_LABELS[user.role]}</dd>
         </dl>
       </Card>
       {user.owner ? (
         <Card className="space-y-2">
-          <h2 className="text-lg font-semibold">Mật khẩu</h2>
-          <p className="text-stone-700">
+          <CardTitle>Mật khẩu</CardTitle>
+          <p className="text-stone-600">
             Mật khẩu của admin gốc được khai báo khi cài đặt (secret <code>ADMIN_PASSWORD</code>), không đổi ở đây. Muốn
             đổi, chạy <code className="break-all">npx wrangler secret put ADMIN_PASSWORD</code> trên máy đã dùng để triển
             khai app.
@@ -70,7 +70,7 @@ function ChangePasswordForm({ username }: { username: string }) {
   return (
     <Card>
       <form onSubmit={submit} className="space-y-4" noValidate>
-        <h2 className="text-lg font-semibold">Đổi mật khẩu</h2>
+        <CardTitle>Đổi mật khẩu</CardTitle>
         {/* Cho trình quản lý mật khẩu biết mật khẩu này của tài khoản nào */}
         <input type="text" name="username" autoComplete="username" value={username} readOnly hidden />
         <Field label="Mật khẩu hiện tại">

@@ -36,7 +36,14 @@ export function daysUntilText(days: number): string {
   return `còn ${days} ngày`;
 }
 
+/** Chữ cái đầu của tên (từ cuối trong họ tên): "Nguyễn Văn An" → "A". */
+export function initialOf(fullName: string): string {
+  const words = fullName.trim().split(/\s+/).filter((w) => /^\p{L}/u.test(w));
+  return words.at(-1)?.charAt(0).toUpperCase() ?? '?';
+}
+
 export const capitalize = (s: string) => s.charAt(0).toUpperCase() + s.slice(1);
+export const uncapitalize = (s: string) => s.charAt(0).toLowerCase() + s.slice(1);
 
 /** Giờ và ngày theo giờ máy, ví dụ "08:20 ngày 15/12/2026". */
 export function formatDateTime(time: number | string | Date): string {

@@ -51,7 +51,7 @@ export function FlexDateInput({
 
   return (
     <fieldset className="space-y-2">
-      <legend className="mb-1 text-sm font-medium text-stone-700">{label}</legend>
+      <legend className="mb-1.5 text-sm font-medium text-stone-800">{label}</legend>
       <Segmented label={`${label}: loại lịch`} value={value.cal} options={CAL_OPTIONS} onChange={(cal) => set({ cal })} />
       <div className="flex flex-wrap items-center gap-2">
         {numberInput('d', 'ngày', 'w-20')}
@@ -80,10 +80,10 @@ export function FlexDateInput({
       )}
       {parsed.ok ? (
         parsed.value && (
-          <div className="text-sm text-stone-600">
+          <div className="animate-fade text-sm text-stone-600">
             <p>{formatFlexDateWithEquivalent(parsed.value, calendar)}</p>
             {flexDateWarning(parsed.value, calendar) && (
-              <p className="text-amber-700">{flexDateWarning(parsed.value, calendar)}. Hãy kiểm tra lại.</p>
+              <p className="text-amber-800">{flexDateWarning(parsed.value, calendar)}. Hãy kiểm tra lại.</p>
             )}
             {extra?.(parsed.value) && <p>{extra(parsed.value)}</p>}
           </div>

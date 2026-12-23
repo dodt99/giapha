@@ -9,7 +9,9 @@ import { buildClanModel, type ChartBox } from '../chart/model';
 import { PersonSheet, SheetButton } from '../chart/PersonSheet';
 import { useChartFocus } from '../chart/useChartFocus';
 import { loadClanView, openChecker, revealBox, saveClanView, withOverride, type ClanViewState } from '../chart/view-state';
-import { ChartGate, ChartLegend, ChartNotice, ToolButton } from './chart-common';
+import { Switch } from '../components/form';
+import { ButtonLink, PageHeader } from '../components/ui';
+import { ChartGate, ChartLegend, ChartNotice, ChartToolbar, ToolButton } from './chart-common';
 
 export function TreePage() {
   return <ChartGate>{(index) => <ClanChart index={index} />}</ChartGate>;
@@ -60,19 +62,15 @@ function ClanChart({ index }: { index: TreeIndex }) {
 
   return (
     <>
-      <div className="flex flex-wrap items-center gap-x-3 gap-y-2 border-b border-stone-200 bg-white px-3 py-2">
+      <ChartToolbar>
         <h1 className="sr-only">Phả đồ {clanName}</h1>
         <ChartSearch index={index} onPick={request} className="w-full sm:w-80" />
-        <label className="inline-flex cursor-pointer items-center gap-2 text-sm">
-          <input
-            type="checkbox"
-            className="size-4 accent-brand-700"
-            checked={view.patrilineal}
-            onChange={(e) => setView((v) => ({ ...v, patrilineal: e.target.checked }))}
-          />
-          Chỉ dòng nam
-        </label>
-        <div className="flex gap-1.5">
+        <Switch
+          label="Chỉ dòng nam"
+          checked={view.patrilineal}
+          onChange={(patrilineal) => setView((v) => ({ ...v, patrilineal }))}
+        />
+        <div className="ml-auto flex gap-1.5 sm:ml-0">
           <ToolButton onClick={() => setView((v) => ({ ...v, base: 'open', overrides: {} }))}>Mở tất cả</ToolButton>
           <ToolButton onClick={() => setView((v) => ({ ...v, base: 'closed', overrides: {} }))}>Thu gọn</ToolButton>
         </div>
@@ -80,7 +78,7 @@ function ClanChart({ index }: { index: TreeIndex }) {
           {clanName ? `${clanName} · ` : ''}
           {model.home.size} người trong họ
         </p>
-      </div>
+      </ChartToolbar>
       <div className="relative min-h-0 flex-1">
         <ChartView
           layout={layout}
@@ -111,14 +109,14 @@ function ClanChart({ index }: { index: TreeIndex }) {
                     Hiện cả bên ngoại
                   </ToolButton>
                 )}
-                <Link to={`/pha-do/${missingPerson.id}`} className="text-brand-800 underline">
+                <Link to={`/pha-do/${missingPerson.id}`} viewTransition className="font-medium underline underline-offset-4">
                   Xem quanh người này
                 </Link>
               </span>
             </ChartNotice>
           )}
           {selected ? (
-            <PersonSheet key={selected.personId} index={index} personId={selected.personId} returnTo="/pha-do" onClose={clear}>
+            <PersonSheet index={index} personId={selected.personId} returnTo="/pha-do" onClose={clear}>
               {selectedHome && selected.cardKey !== `${selectedHome.key}#0` && (
                 <SheetButton onClick={() => request(selected.personId)}>Tới nhánh của người này</SheetButton>
               )}
@@ -135,20 +133,17 @@ function ClanChart({ index }: { index: TreeIndex }) {
 function NoRoot({ index, isAdmin }: { index: TreeIndex; isAdmin: boolean }): ReactNode {
   const empty = index.tree.persons.length === 0;
   return (
-    <div className="mx-auto w-full max-w-xl space-y-3 px-4 py-8">
-      <h1 className="text-2xl font-bold text-brand-900">Phả đồ</h1>
-      {empty ? (
-        <p>Gia phả chưa có ai.</p>
-      ) : (
-        <p>Chưa chọn thủy tổ nên chưa vẽ được phả đồ dòng họ. Vẫn có thể xem phả đồ quanh từng người từ trang hồ sơ.</p>
-      )}
+    <div className="gutter mx-auto w-full max-w-xl space-y-6 py-10">
+      <PageHeader
+        title="Phả đồ"
+        sub={
+          empty
+            ? 'Gia phả chưa có ai.'
+            : 'Chưa chọn thủy tổ nên chưa vẽ được phả đồ dòng họ. Vẫn có thể xem phả đồ quanh từng người từ trang hồ sơ.'
+        }
+      />
       {isAdmin && (
-        <Link
-          to={empty ? '/nguoi/moi?thuy-to=1' : '/cai-dat'}
-          className="inline-block rounded-lg bg-brand-700 px-4 py-2.5 font-medium text-white hover:bg-brand-800"
-        >
-          {empty ? 'Thêm thủy tổ' : 'Chọn thủy tổ'}
-        </Link>
+        <ButtonLink to={empty ? '/nguoi/moi?thuy-to=1' : '/cai-dat'}>{empty ? 'Thêm thủy tổ' : 'Chọn thủy tổ'}</ButtonLink>
       )}
     </div>
   );

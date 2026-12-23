@@ -24,6 +24,8 @@ const COUSIN_GAP = 30;
 const BUS_OFFSET = 22;
 const BUS_STEP = 7;
 const BUS_MAX_STEPS = 5;
+/** Bán kính bo góc của đường nối. */
+const CORNER = 10;
 
 export interface Rect {
   x: number;
@@ -91,6 +93,20 @@ const separation = (a: HierarchyPointNode<ChartBox>, b: HierarchyPointNode<Chart
   (boxWidth(a.data) + boxWidth(b.data)) / 2 + (a.parent === b.parent ? SIBLING_GAP : COUSIN_GAP);
 
 const round = (n: number) => Math.round(n * 10) / 10;
+
+/** Đường gấp khúc dọc – ngang – dọc từ (x, y) qua độ cao `midY` tới (toX, toY), hai góc bo tròn. */
+function step(x: number, y: number, midY: number, toX: number, toY: number): string {
+  const dx = toX - x;
+  const r = Math.min(CORNER, Math.abs(dx) / 2, Math.abs(midY - y), Math.abs(toY - midY));
+  // Gần như thẳng hàng: không vẽ góc
+  if (r < 1) return `M${x} ${y}V${midY}H${toX}V${toY}`;
+  const h = Math.sign(dx) * r;
+  const v = Math.sign(toY - y) * r;
+  return (
+    `M${x} ${y}V${round(midY - v)}Q${x} ${midY} ${round(x + h)} ${midY}` +
+    `H${round(toX - h)}Q${toX} ${midY} ${toX} ${round(midY + v)}V${toY}`
+  );
+}
 
 function pathBBox(points: [number, number][]): Rect {
   const xs = points.map((p) => p[0]);
@@ -167,10 +183,10 @@ export function layoutChart(model: ChartModel, isOpenByViewer: (box: ChartBox) =
       const xs = [ax, ...ends.map((e) => e.x)];
       const minX = Math.min(...xs);
       const maxX = Math.max(...xs);
-      let solid = `M${ax} ${ay}V${busY}M${minX} ${busY}H${maxX}`;
+      let solid = '';
       let dashed = '';
       for (const e of ends) {
-        const seg = `M${e.x} ${busY}V${e.y}`;
+        const seg = step(ax, ay, busY, e.x, e.y);
         if (e.kind === 'biological') solid += seg;
         else dashed += seg;
       }
@@ -178,7 +194,7 @@ export function layoutChart(model: ChartModel, isOpenByViewer: (box: ChartBox) =
         [minX, ay],
         [maxX, Math.max(...ends.map((e) => e.y))],
       ]);
-      paths.push({ key: `${p.box.key}/${g.unionId}`, d: solid, dashed: false, bbox });
+      if (solid) paths.push({ key: `${p.box.key}/${g.unionId}`, d: solid, dashed: false, bbox });
       if (dashed) paths.push({ key: `${p.box.key}/${g.unionId}/d`, d: dashed, dashed: true, bbox });
     });
   }
@@ -192,7 +208,7 @@ export function layoutChart(model: ChartModel, isOpenByViewer: (box: ChartBox) =
     const midY = sy - ROW_GAP / 2;
     paths.push({
       key: `${to.box.key}/up`,
-      d: `M${sx} ${sy}V${midY}H${ex}V${ey}`,
+      d: step(sx, sy, midY, ex, ey),
       dashed: false,
       bbox: pathBBox([
         [sx, sy],

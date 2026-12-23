@@ -13,7 +13,7 @@ import { Button, ErrorBox } from './ui';
 function DialogButtons({ pending, onCancel }: { pending: boolean; onCancel: () => void }) {
   return (
     <div className="flex justify-end gap-2 pt-2">
-      <Button variant="secondary" onClick={onCancel}>
+      <Button variant="quiet" onClick={onCancel}>
         Hủy
       </Button>
       <Button type="submit" disabled={pending}>
