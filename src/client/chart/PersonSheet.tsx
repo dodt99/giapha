@@ -1,20 +1,17 @@
 import { useEffect, type ReactNode } from 'react';
-import { Link } from 'react-router';
 import { biologicalParentsOf, lifeSpan, type TreeIndex } from '../../shared/tree-index';
 import { useCanEdit } from '../auth';
-import { capitalize, daysUntilText, formatSolar, gioAnchorText, gioInfo, weekdayOf } from '../format';
+import { CloseIcon } from '../components/icons';
+import { Avatar } from '../components/tree';
+import { Button, ButtonLink } from '../components/ui';
+import { daysUntilText, formatSolar, gioAnchorText, gioInfo, weekdayOf } from '../format';
 import { withReturn } from '../return-to';
-
-const linkClass =
-  'inline-flex items-center rounded-lg px-3 py-1.5 text-sm font-medium ring-1 ring-inset focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-brand-700';
-const primaryLink = `${linkClass} bg-brand-700 text-white ring-brand-700 hover:bg-brand-800`;
-const secondaryLink = `${linkClass} bg-white text-brand-800 ring-stone-300 hover:bg-brand-50`;
 
 export function SheetButton({ onClick, children }: { onClick: () => void; children: ReactNode }) {
   return (
-    <button type="button" onClick={onClick} className={secondaryLink}>
+    <Button variant="secondary" size="sm" onClick={onClick}>
       {children}
-    </button>
+    </Button>
   );
 }
 
@@ -59,14 +56,16 @@ export function PersonSheet({
 
   return (
     <section
+      data-sheet
       aria-label={`Thông tin ${person.fullName}`}
-      className="absolute inset-x-2 bottom-2 z-20 max-h-[70%] overflow-y-auto rounded-xl bg-white p-4 shadow-xl ring-1 ring-stone-300 sm:inset-x-auto sm:left-3 sm:w-[26rem]"
+      className="absolute inset-x-0 bottom-0 z-20 max-h-[70%] animate-rise space-y-4 overflow-y-auto rounded-t-3xl bg-white p-5 shadow-2xl shadow-stone-950/20 ring-1 ring-stone-950/8 sm:inset-x-auto sm:bottom-3 sm:left-3 sm:w-[25rem] sm:rounded-3xl"
     >
-      <div className="flex items-start justify-between gap-3">
-        <div className="min-w-0">
-          <h2 className="text-lg font-bold leading-snug text-brand-900">{person.fullName}</h2>
-          {person.commonName && <p className="text-stone-700">{person.commonName}</p>}
-          <p className="text-sm text-stone-600">
+      <div className="flex items-start gap-3.5">
+        <Avatar person={person} />
+        <div className="min-w-0 flex-1">
+          <h2 className="text-lg leading-snug font-semibold tracking-tight">{person.fullName}</h2>
+          {person.commonName && <p className="text-stone-600">{person.commonName}</p>}
+          <p className="text-sm text-stone-500">
             {[gen ? `Đời ${gen}` : null, span, person.living === 'deceased' ? 'đã mất' : person.living === 'alive' ? 'còn sống' : null]
               .filter(Boolean)
               .join(' · ')}
@@ -76,53 +75,51 @@ export function PersonSheet({
           type="button"
           onClick={onClose}
           aria-label="Đóng"
-          className="-mr-1 -mt-1 rounded-lg p-1.5 text-stone-500 hover:bg-stone-100 hover:text-stone-800"
+          className="-mt-1.5 -mr-1.5 flex size-10 shrink-0 items-center justify-center rounded-full text-stone-500 transition hover:bg-stone-100 hover:text-stone-900 focus-visible:outline-2 focus-visible:outline-stone-900 active:scale-90"
         >
-          <svg viewBox="0 0 24 24" className="size-5" fill="none" stroke="currentColor" strokeWidth="2" aria-hidden="true">
-            <path d="M6 6l12 12M18 6L6 18" />
-          </svg>
+          <CloseIcon />
         </button>
       </div>
 
       {gio && (
-        <p className="mt-2 text-sm">
-          <span className="text-stone-500">Giỗ: </span>
-          {capitalize(gioAnchorText(gio.anchor))}
+        <p className="text-sm">
+          <span className="text-stone-500">Giỗ </span>
+          {gioAnchorText(gio.anchor)}
           {gio.next && (
-            <span className="block text-stone-600">
-              Lần tới: {weekdayOf(gio.next.date)}, {formatSolar(gio.next.date)} ({daysUntilText(gio.next.daysUntil)})
+            <span className="block text-stone-500">
+              Lần tới {weekdayOf(gio.next.date).toLowerCase()}, {formatSolar(gio.next.date)} ({daysUntilText(gio.next.daysUntil)})
             </span>
           )}
         </p>
       )}
 
-      <div className="mt-3 flex flex-wrap gap-2">
-        <Link to={base} className={primaryLink}>
+      <div className="flex flex-wrap gap-2">
+        <ButtonLink size="sm" to={base}>
           Xem hồ sơ
-        </Link>
+        </ButtonLink>
         {showAround && (
-          <Link to={`/pha-do/${person.id}`} className={secondaryLink}>
+          <ButtonLink size="sm" variant="secondary" to={`/pha-do/${person.id}`}>
             Quanh người này
-          </Link>
+          </ButtonLink>
         )}
         {children}
       </div>
 
       {isAdmin && (
-        <div className="mt-3 flex flex-wrap gap-2 border-t border-stone-200 pt-3">
-          <Link to={back(`${base}/sua`)} className={secondaryLink}>
+        <div className="-mx-2 flex flex-wrap border-t border-stone-950/6 pt-2">
+          <ButtonLink size="sm" variant="quiet" className="px-2.5" to={back(`${base}/sua`)}>
             Sửa
-          </Link>
-          <Link to={back(`${base}/them/vo-chong`)} className={secondaryLink}>
+          </ButtonLink>
+          <ButtonLink size="sm" variant="quiet" className="px-2.5" to={back(`${base}/them/vo-chong`)}>
             Thêm vợ/chồng
-          </Link>
-          <Link to={back(`${base}/them/con${hasUnions ? '' : '?voi=khong-ro'}`)} className={secondaryLink}>
+          </ButtonLink>
+          <ButtonLink size="sm" variant="quiet" className="px-2.5" to={back(`${base}/them/con${hasUnions ? '' : '?voi=khong-ro'}`)}>
             Thêm con
-          </Link>
+          </ButtonLink>
           {canAddParent && (
-            <Link to={back(`${base}/them/cha-me`)} className={secondaryLink}>
+            <ButtonLink size="sm" variant="quiet" className="px-2.5" to={back(`${base}/them/cha-me`)}>
               Thêm cha/mẹ
-            </Link>
+            </ButtonLink>
           )}
         </div>
       )}

@@ -10,7 +10,7 @@ import { PersonSheet, SheetButton } from '../chart/PersonSheet';
 import { useChartFocus } from '../chart/useChartFocus';
 import { revealBox, withOverride } from '../chart/view-state';
 import { NotFoundPage } from './NotFoundPage';
-import { ChartGate, ChartLegend, ChartNotice } from './chart-common';
+import { ChartGate, ChartLegend, ChartNotice, ChartToolbar } from './chart-common';
 
 export function AroundPage() {
   const { id } = useParams();
@@ -20,7 +20,7 @@ export function AroundPage() {
         const person = id ? index.person(id) : undefined;
         if (!person) {
           return (
-            <div className="px-4 py-6">
+            <div className="gutter py-6">
               <NotFoundPage what="người này" />
             </div>
           );
@@ -91,26 +91,28 @@ function AroundChart({ index, person }: { index: TreeIndex; person: Person }) {
     else navigate(`/pha-do/${id}${depthQuery}`);
   }
 
-  const selectClass = 'rounded-lg border-0 bg-white py-1.5 pl-2 pr-7 text-sm ring-1 ring-inset ring-stone-300';
+  const selectClass =
+    'select-arrow min-h-9 rounded-[10px] bg-white pr-9 pl-3 text-sm font-medium text-stone-900 ring-1 ring-inset ring-stone-950/12 transition-colors hover:bg-stone-100 focus-visible:outline-2 focus-visible:outline-stone-900';
+  const clanChartLink = 'shrink-0 text-sm font-medium underline decoration-stone-300 underline-offset-4 hover:decoration-stone-900';
 
   return (
     <>
-      <div className="flex flex-wrap items-center gap-x-3 gap-y-2 border-b border-stone-200 bg-white px-3 py-2">
+      <ChartToolbar>
         <div className="flex w-full items-baseline justify-between gap-3 sm:w-auto">
-          <h1 className="text-base font-semibold text-brand-900">
+          <h1 className="font-semibold tracking-tight">
             Quanh{' '}
-            <Link to={`/nguoi/${person.id}`} className="underline decoration-brand-700/40 hover:decoration-brand-700">
+            <Link to={`/nguoi/${person.id}`} viewTransition className="underline decoration-stone-300 underline-offset-4 hover:decoration-stone-900">
               {person.fullName}
             </Link>
           </h1>
           {index.root && (
-            <Link to={`/pha-do?nguoi=${person.id}`} className="shrink-0 text-sm text-brand-800 underline sm:hidden">
+            <Link to={`/pha-do?nguoi=${person.id}`} viewTransition className={`${clanChartLink} sm:hidden`}>
               Phả đồ dòng họ
             </Link>
           )}
         </div>
         <ChartSearch index={index} onPick={pick} className="w-full sm:w-64" />
-        <label className="inline-flex items-center gap-1.5 text-sm">
+        <label className="inline-flex items-center gap-2 text-sm text-stone-600">
           Phía trên
           <select className={selectClass} value={up} onChange={(e) => setDepth('tren', e.target.value)}>
             {UP_CHOICES.map((n) => (
@@ -120,7 +122,7 @@ function AroundChart({ index, person }: { index: TreeIndex; person: Person }) {
             ))}
           </select>
         </label>
-        <label className="inline-flex items-center gap-1.5 text-sm">
+        <label className="inline-flex items-center gap-2 text-sm text-stone-600">
           Phía dưới
           <select className={selectClass} value={down} onChange={(e) => setDepth('duoi', e.target.value)}>
             {DOWN_CHOICES.map((n) => (
@@ -131,11 +133,11 @@ function AroundChart({ index, person }: { index: TreeIndex; person: Person }) {
           </select>
         </label>
         {index.root && (
-          <Link to={`/pha-do?nguoi=${person.id}`} className="ml-auto hidden text-sm text-brand-800 underline sm:inline">
+          <Link to={`/pha-do?nguoi=${person.id}`} viewTransition className={`${clanChartLink} ml-auto hidden sm:inline`}>
             Phả đồ dòng họ
           </Link>
         )}
-      </div>
+      </ChartToolbar>
       <div className="relative min-h-0 flex-1">
         <ChartView
           layout={layout}
@@ -155,14 +157,13 @@ function AroundChart({ index, person }: { index: TreeIndex; person: Person }) {
           {missingPerson && (
             <ChartNotice tone="info" onClose={clear}>
               <strong>{missingPerson.fullName}</strong> không có trên phả đồ này.{' '}
-              <Link to={`/pha-do/${missingPerson.id}${depthQuery}`} className="text-brand-800 underline">
+              <Link to={`/pha-do/${missingPerson.id}${depthQuery}`} viewTransition className="font-medium underline underline-offset-4">
                 Xem quanh người này
               </Link>
             </ChartNotice>
           )}
           {selected ? (
             <PersonSheet
-              key={selected.personId}
               index={index}
               personId={selected.personId}
               returnTo={returnTo}

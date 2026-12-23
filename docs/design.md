@@ -55,6 +55,7 @@ Cloudflare Worker (Hono)
 |---|---|---|
 | Frontend | React + TypeScript + Vite, React Router, TanStack Query, Tailwind CSS | SPA, giao diện tiếng Việt |
 | PWA | vite-plugin-pwa (Workbox, `generateSW`) | Hỏi trước khi cập nhật bản mới; bản lưu offline dùng IndexedDB qua một lớp tự viết nhỏ (§8) |
+| Font chữ | Be Vietnam Pro (`@fontsource/be-vietnam-pro`) | Đóng gói kèm app, không gọi Google Fonts; mất mạng vẫn đúng font |
 | Phả đồ | d3-hierarchy (layout), thẻ HTML + đường nối SVG, tự viết kéo/phóng | Tự dựng mô hình ô để xử lý nhiều vợ/chồng, ô tham chiếu và thu gọn theo chi |
 | API | Hono trên Cloudflare Workers | |
 | Database | D1 + Drizzle ORM, migration bằng SQL | |
@@ -169,13 +170,13 @@ Có hai trang: `/pha-do` (phả đồ dòng họ) và `/pha-do/:id` (phả đồ
 - Con riêng của vợ/chồng (không có quan hệ cha mẹ với người trong họ) chỉ ghi tên, không vẽ tiếp xuống.
 - Mỗi người nằm ở hàng đúng với đời đã tính (§3.4); bên trái có thước "Đời 1, Đời 2…".
 - Công tắc **"Chỉ dòng nam"**: con gái vẫn hiện (kèm chồng) nhưng không vẽ tiếp xuống con cháu bên ngoại; ô của con gái ghi "n con (bên ngoại)".
-- Thu gọn hoặc mở từng nhánh bằng nút `+số con` / `−` dưới ô. Mặc định mở sẵn các đời đầu sao cho phả đồ không rộng quá khoảng 2,5 lần màn hình (luôn mở ít nhất thủy tổ). Có nút "Mở tất cả" và "Thu gọn". Trạng thái thu gọn và công tắc dòng nam được nhớ trong `localStorage` của trình duyệt. Khi bấm thu gọn/mở, ô vừa bấm đứng yên tại chỗ trên màn hình.
+- Thu gọn hoặc mở từng nhánh bằng nút `+số con` / `−` dưới ô. Mặc định mở sẵn các đời đầu sao cho phả đồ không rộng quá khoảng 2,5 lần màn hình (luôn mở ít nhất thủy tổ). Có nút "Mở tất cả" và "Thu gọn". Trạng thái thu gọn và công tắc dòng nam được nhớ trong `localStorage` của trình duyệt. Khi bấm thu gọn/mở, ô vừa bấm đứng yên tại chỗ trên màn hình, các ô khác trượt từ chỗ cũ sang chỗ mới (`animate-layout.ts`).
 - Nếu một người xuất hiện ở hai chỗ (ví dụ anh em họ lấy nhau, hoặc làm con nuôi của một cặp khác trong họ), chỉ vẽ đầy đủ một lần ở chỗ gần thủy tổ nhất. Chỗ còn lại là ô tham chiếu viền đứt có dấu ↪, bấm vào để nhảy tới.
-- Layout dùng `tree()` của d3-hierarchy, với khoảng cách giữa hai ô tính theo bề rộng thật của từng ô (ô có nhiều vợ thì rộng hơn). Đường nối vuông góc kiểu phả đồ truyền thống, mỗi nhóm con có một thanh ngang riêng.
+- Layout dùng `tree()` của d3-hierarchy, với khoảng cách giữa hai ô tính theo bề rộng thật của từng ô (ô có nhiều vợ thì rộng hơn). Đường nối vuông góc kiểu phả đồ truyền thống, bo tròn ở góc, mỗi nhóm con có một thanh ngang riêng.
 
 ### 4.2 Xem quanh một người
 
-- Gốc là ô cha mẹ của người đang xem (ô này luôn mở). Người đang xem và anh chị em ruột ở cùng một hàng; người đang xem có viền vàng.
+- Gốc là ô cha mẹ của người đang xem (ô này luôn mở). Người đang xem và anh chị em ruột ở cùng một hàng; người đang xem có viền đỏ.
 - Phía dưới: con cháu của người đang xem, mặc định 2 đời (chọn 0–5). Nhánh của anh chị em thu gọn sẵn, bấm để mở.
 - Phía trên: tổ tiên hai bên nội ngoại theo cha mẹ ruột (cha mẹ đầu tiên nếu có nhiều cặp), mặc định 3 đời (chọn 1–5), nhãn "Ông nội", "Bà ngoại", "Cụ ông", "Kỵ bà"…
 - Thước bên trái ghi tên hàng theo người đang xem: Kỵ, Cụ, Ông bà, Cha mẹ, Anh chị em, Con, Cháu, Chắt, Chút, Chít.
@@ -183,10 +184,10 @@ Có hai trang: `/pha-do` (phả đồ dòng họ) và `/pha-do/:id` (phả đồ
 
 ### 4.3 Thao tác chung
 
-- Kéo bằng chuột hoặc một ngón tay; phóng to/thu nhỏ bằng con lăn, chụm hai ngón, phím `+`/`-` hoặc nút trên màn hình; phím mũi tên để di chuyển. Có nút "Xem toàn bộ phả đồ" và "Về thủy tổ" / "Về <người đang xem>".
+- Kéo bằng chuột hoặc một ngón tay; phóng to/thu nhỏ bằng con lăn, chụm hai ngón, phím `+`/`-` hoặc nút trên màn hình; phím mũi tên để di chuyển. Vuốt rồi thả thì phả đồ trượt thêm một đoạn rồi dừng, chạm vào là dừng ngay. Có nút "Xem toàn bộ phả đồ" và "Về thủy tổ" / "Về <người đang xem>".
 - Tìm theo tên, gõ không dấu vẫn ra ("nguyen van a" tìm được "Nguyễn Văn A"). Chọn kết quả thì app mở nhánh chứa người đó, trượt tới và làm nổi bật ô. Nếu người đó không có trên phả đồ (bị ẩn vì "Chỉ dòng nam", hoặc chưa nối được với thủy tổ) thì báo và gợi ý "Hiện cả bên ngoại" hoặc "Xem quanh người này".
-- Bấm vào ô mở thẻ thông tin: tên, đời, năm sinh – mất, ngày giỗ và lần giỗ tới, nút "Xem hồ sơ", "Quanh người này". Admin có thêm: sửa, thêm vợ/chồng, thêm con, thêm cha mẹ. Thêm/sửa xong app quay lại phả đồ (tham số `?ve=`), trượt tới người vừa thêm/sửa (`?nguoi=<id>`) và báo "Đã thêm …".
-- Màu sắc: viền trái xanh cho nam, hồng cho nữ, xám khi chưa rõ; người đã mất có nền xám. Màn hình rộng có chú thích màu ở góc dưới.
+- Bấm vào ô mở thẻ thông tin (trên điện thoại là tấm trượt lên từ cạnh dưới; ô nằm dưới tấm này thì phả đồ tự dời lên để vẫn thấy ô): tên, đời, năm sinh – mất, ngày giỗ và lần giỗ tới, nút "Xem hồ sơ", "Quanh người này". Admin có thêm: sửa, thêm vợ/chồng, thêm con, thêm cha mẹ. Thêm/sửa xong app quay lại phả đồ (tham số `?ve=`), trượt tới người vừa thêm/sửa (`?nguoi=<id>`) và báo "Đã thêm …".
+- Màu sắc: vạch nhỏ bên trái màu chàm `#235f96` cho nam, màu sen `#d86a8e` cho nữ, xám khi chưa rõ (hai màu đã thử với các dạng mù màu); người đã mất có nền xám. Màn hình rộng có chú thích màu ở góc dưới.
 - Vẽ bằng thẻ HTML đặt tuyệt đối trong một lớp được dịch/phóng bằng CSS `transform`, đường nối là một lớp SVG. Kéo và phóng chỉ đổi `transform` của lớp đó, không vẽ lại React. Chỉ vẽ các ô nằm trong vùng nhìn thấy cộng thêm một khoảng đệm; khi kéo ra ngoài vùng đó mới tính lại.
 
 ## 5. Âm lịch và ngày giỗ
@@ -301,6 +302,14 @@ Kiểm tra vòng lặp (một người không được làm con của chính con
 
 Bảng `calendar_tokens` (`token` khóa chính, `username` duy nhất, `created_at`, `last_used_at`) thêm ở bước 7 (migration `0002_calendar_tokens`; cột `email` đổi thành `username` ở `0003_username_auth`). `last_used_at` chỉ cập nhật khi đã cũ hơn một giờ để đỡ tốn lượt ghi D1.
 
+### Giao diện chung
+
+- **Nguyên tắc:** nền gần trắng, chữ và nút chính màu mực đen, màu đỏ son `#9c2a1c` chỉ dùng để nhấn. Màu, font, hiệu ứng khai báo ở `src/client/index.css`; nút, ô nhập, hộp thoại dùng chung ở `src/client/components/`.
+- **Logo:** chấm tròn là thủy tổ, đường cong là mái đình, cũng là đường nối trên phả đồ, ba chấm dưới là con cháu. Hình gốc là `public/favicon.svg`; `components/Logo.tsx` và màn hình chờ trong `index.html` dùng cùng nét vẽ, sửa thì sửa cả ba rồi xuất lại các file PNG trong `public/icons/`.
+- **Điều hướng:** bốn mục chính (Trang chủ, Phả đồ, Ngày giỗ, Danh sách) ở thanh trên cùng, trên điện thoại là thanh dưới cùng. Tài khoản, Cài đặt, Người dùng và Đăng xuất nằm trong menu mở từ tên mình ở góc trên bên phải.
+- **Hiệu ứng:** chuyển trang bằng View Transitions, quay lại thì về đúng chỗ đang cuộn. Máy bật "giảm chuyển động" (`prefers-reduced-motion`) thì tắt hết hiệu ứng.
+- Hỏi lại trước khi xóa bằng hộp thoại của app (`useConfirm()`), không dùng `window.confirm`.
+
 ### Các trang giao diện
 
 | Đường dẫn | Trang |
@@ -315,14 +324,14 @@ Bảng `calendar_tokens` (`token` khóa chính, `username` duy nhất, `created_
 | `/nguoi/:id/them/vo-chong`, `…/con`, `…/cha-me` | Thêm người thân: nhập người mới hoặc chọn người đã có (admin). Mở từ phả đồ thì có `?ve=<đường dẫn phả đồ>` để lưu xong quay lại đúng chỗ (chỉ nhận đường dẫn bắt đầu bằng `/pha-do`) |
 | `/cai-dat` | Tên dòng họ, thủy tổ, quy tắc giỗ, mốc đổi múi giờ âm lịch, nút **Tải dữ liệu (JSON)** (admin) |
 | `/nguoi-dung` | Tạo tài khoản, phân quyền, đổi tên, đặt lại mật khẩu, xóa (admin) |
-| `/tai-khoan` | Tài khoản của mình, đổi mật khẩu (bấm vào tên mình ở thanh trên cùng) |
+| `/tai-khoan` | Tài khoản của mình, đổi mật khẩu (menu ở góc trên bên phải) |
 
 Người chỉ xem không thấy nút sửa nào; mở thẳng trang của admin thì được báo "Chỉ admin mới làm được việc này". Ô nhập ngày cho chọn dương lịch hoặc âm lịch, ngày/tháng/năm đều có thể bỏ trống, có "khoảng", "trước", "sau", tháng nhuận; nhập xong hiện ngay ngày quy đổi, ngày giỗ (với ngày mất), và cảnh báo nếu ngày đó không có trong lịch (ví dụ ngày 30 của tháng âm lịch chỉ có 29 ngày).
 
 ## 8. PWA và xem offline
 
-- **Cài lên màn hình chính:** `manifest.webmanifest` (tên "Gia phả", `display: standalone`, màu nâu `#7c2d12`), icon 192/512 px, icon maskable cho Android và `apple-touch-icon` cho iPhone (vẽ từ `favicon.svg`, nằm trong `public/icons/`).
-- **Service worker** (vite-plugin-pwa, `generateSW`): lưu sẵn phần khung app (HTML, JS, CSS, icon). Mọi đường dẫn trang đều trả `index.html` từ bộ nhớ, trừ `/api/*` (gồm cả đăng nhập) và `/cal/*` luôn đi thẳng tới Worker. Service worker không lưu dữ liệu API.
+- **Cài lên màn hình chính:** `manifest.webmanifest` (tên "Gia phả", `display: standalone`, nền `#fafaf9`), icon 192/512 px, icon maskable cho Android và `apple-touch-icon` cho iPhone (vẽ từ `favicon.svg`, nằm trong `public/icons/`).
+- **Service worker** (vite-plugin-pwa, `generateSW`): lưu sẵn phần khung app (HTML, JS, CSS, font, icon). Mọi đường dẫn trang đều trả `index.html` từ bộ nhớ, trừ `/api/*` (gồm cả đăng nhập) và `/cal/*` luôn đi thẳng tới Worker. Service worker không lưu dữ liệu API.
 - **Cập nhật:** có bản mới thì hiện hộp "Đã có phiên bản mới của app" với nút **Cập nhật** / **Để sau**, không tự tải lại trang để khỏi mất phần đang nhập dở. App mở lâu (đã cài lên màn hình chính) tự hỏi bản mới mỗi giờ. Lần đầu cài xong service worker thì báo "App đã sẵn sàng: lần sau không có mạng vẫn mở được".
 - **Bản lưu dữ liệu** (`src/client/offline/`): IndexedDB `giapha`, kho `kv`, hai khóa: `tree` (toàn bộ TreeData) và `meta` (người đang đăng nhập, `treeVersion`, thời điểm máy chủ xác nhận lần cuối). Hai khóa ghi trong cùng một giao dịch; khi mở, `tree` phải khớp `treeVersion` mới dùng. Ghi sau mỗi lần dữ liệu trong React Query đổi (tải về, 304, áp `changes` sau khi sửa), gom trong 0,8 giây; khi máy chủ chỉ xác nhận (304) thì chỉ ghi lại `meta`, không ghi lại cả cây.
 - **Mở app:** đọc bản lưu (chờ tối đa 1,5 giây; trình duyệt chặn IndexedDB thì bỏ qua) rồi hiện ngay. Bản lưu cũ hơn 60 giây thì gọi `/api/tree` với `If-None-Match: "v<data_version>"`; gửi tiêu đề này thì trình duyệt không dùng bộ nhớ đệm HTTP, máy chủ trả 304 là giữ nguyên bản đang có.

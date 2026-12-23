@@ -76,7 +76,8 @@ src/client/   giao diện React (SPA)
   offline/    bản lưu dữ liệu trong IndexedDB để xem khi mất mạng, trạng thái mạng
   components/ ô nhập (ngày âm/dương, chọn người…), hộp thoại, thành phần dùng chung
   chart/      phả đồ: dựng các ô (model.ts), xếp vị trí (layout.ts), kéo/phóng (usePanZoom.ts),
-              vẽ (ChartView.tsx), nhớ trạng thái thu gọn (view-state.ts)
+              vẽ (ChartView.tsx), hiệu ứng khi mở/thu nhánh (animate-layout.ts),
+              nhớ trạng thái thu gọn (view-state.ts)
 src/worker/   API (Hono) chạy trên Cloudflare Workers, lịch iCal (ical.ts)
   auth/       đăng nhập bằng tên đăng nhập + mật khẩu (Better Auth), băm mật khẩu, vai trò, middleware kiểm tra quyền
   db/         schema Drizzle
@@ -85,7 +86,7 @@ src/worker/   API (Hono) chạy trên Cloudflare Workers, lịch iCal (ical.ts)
 src/shared/   code dùng chung: âm lịch, ngày giỗ, ngày tháng linh hoạt, tính đời, tìm kiếm,
               chỉ mục quan hệ (cha mẹ, anh chị em, nhãn "Vợ cả"…), áp thay đổi vào cây
 migrations/   migration SQL cho D1
-public/icons/ icon khi cài app lên điện thoại
+public/       logo (favicon.svg), icons/: icon khi cài app lên điện thoại, xuất từ logo
 scripts/      check-deploy.ts: kiểm tra wrangler.jsonc trước khi deploy
 ```
 

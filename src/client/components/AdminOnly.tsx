@@ -11,7 +11,7 @@ export function AdminOnly({ children }: { children: ReactNode }) {
   return (
     <>
       {offline && (
-        <div className="mb-4">
+        <div className="mx-auto mb-5 max-w-2xl">
           <OfflineEditNotice />
         </div>
       )}
@@ -22,7 +22,7 @@ export function AdminOnly({ children }: { children: ReactNode }) {
 
 export function OfflineEditNotice() {
   return (
-    <div role="status" className="rounded-lg bg-amber-50 px-4 py-3 text-amber-900 ring-1 ring-inset ring-amber-200">
+    <div role="status" className="rounded-xl bg-amber-100 px-4 py-3 text-amber-950">
       Đang không có mạng nên chưa lưu được. Phần bạn đang nhập vẫn giữ nguyên trên màn hình, có mạng lại thì bấm lưu.
     </div>
   );

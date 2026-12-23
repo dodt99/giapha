@@ -3,9 +3,10 @@ import { Link, useLocation } from 'react-router';
 import { searchByText } from '../../shared/search';
 import { comparePersons, lifeSpan, type TreeIndex } from '../../shared/tree-index';
 import { useCanEdit } from '../auth';
-import { Segmented, TextInput } from '../components/form';
-import { Badge, GenderDot, TreeGate } from '../components/tree';
-import { Card, Notice } from '../components/ui';
+import { SearchInput, Segmented } from '../components/form';
+import { ChevronRightIcon } from '../components/icons';
+import { Avatar, Badge, TreeGate } from '../components/tree';
+import { ButtonLink, Card, Notice, PageHeader } from '../components/ui';
 
 const PAGE_SIZE = 100;
 
@@ -30,34 +31,23 @@ function PeopleList({ index }: { index: TreeIndex }) {
   const shown = results.slice(0, limit);
 
   return (
-    <section className="space-y-5">
-      <div className="flex flex-wrap items-center justify-between gap-3">
-        <h1 className="text-2xl font-bold text-brand-900">
-          Danh sách người <span className="text-lg font-normal text-stone-500">({index.tree.persons.length})</span>
-        </h1>
-        {canEdit && (
-          <Link
-            to="/nguoi/moi"
-            className="rounded-lg bg-brand-700 px-4 py-2.5 font-medium text-white hover:bg-brand-800"
-          >
-            Thêm người
-          </Link>
-        )}
-      </div>
+    <section className="space-y-6">
+      <PageHeader title="Danh sách người" sub={`${index.tree.persons.length} người trong gia phả`}>
+        {canEdit && <ButtonLink to="/nguoi/moi">Thêm người</ButtonLink>}
+      </PageHeader>
 
       {flash && <Notice>{flash}</Notice>}
 
-      <div className="flex flex-col gap-3 sm:flex-row sm:items-center">
-        <TextInput
-          type="search"
+      <div className="flex flex-col items-start gap-3 sm:flex-row sm:items-center">
+        <SearchInput
           aria-label="Tìm theo tên"
-          placeholder="Tìm theo tên (gõ không dấu cũng được)"
+          placeholder="Tìm theo tên, không cần gõ dấu"
           value={query}
           onChange={(e) => {
             setQuery(e.target.value);
             setLimit(PAGE_SIZE);
           }}
-          className="sm:max-w-sm"
+          className="w-full sm:max-w-sm"
         />
         {index.root && (
           <Segmented<Filter>
@@ -76,7 +66,7 @@ function PeopleList({ index }: { index: TreeIndex }) {
         <p className="text-stone-600">
           Chưa chọn thủy tổ nên chưa tính được đời.{' '}
           {canEdit && (
-            <Link to="/cai-dat" className="text-brand-800 underline">
+            <Link to="/cai-dat" viewTransition className="font-medium text-stone-900 underline underline-offset-4">
               Chọn thủy tổ
             </Link>
           )}
@@ -87,14 +77,18 @@ function PeopleList({ index }: { index: TreeIndex }) {
         <p className="text-stone-600">{index.tree.persons.length === 0 ? 'Gia phả chưa có ai.' : 'Không tìm thấy ai.'}</p>
       ) : (
         <Card padded={false} className="overflow-hidden">
-          <ul className="divide-y divide-stone-200">
+          <ul className="p-1.5">
             {shown.map((p) => {
               const gen = index.generation(p.id);
               const span = lifeSpan(p, index.calendar);
               return (
                 <li key={p.id}>
-                  <Link to={`/nguoi/${p.id}`} className="flex items-center gap-3 px-4 py-3 hover:bg-brand-50">
-                    <GenderDot gender={p.gender} />
+                  <Link
+                    to={`/nguoi/${p.id}`}
+                    viewTransition
+                    className="group flex items-center gap-3.5 rounded-xl px-3 py-2.5 transition-colors hover:bg-stone-100 focus-visible:bg-stone-100 focus-visible:outline-none active:bg-stone-200/70"
+                  >
+                    <Avatar person={p} />
                     <span className="min-w-0 flex-1">
                       <span className="font-medium">{p.fullName}</span>
                       {p.commonName && <span className="text-stone-600"> ({p.commonName})</span>}
@@ -105,6 +99,7 @@ function PeopleList({ index }: { index: TreeIndex }) {
                     ) : gen !== undefined ? (
                       <Badge>Đời {gen}</Badge>
                     ) : null}
+                    <ChevronRightIcon className="size-4 text-stone-400 transition-transform duration-200 group-hover:translate-x-0.5" />
                   </Link>
                 </li>
               );
@@ -114,7 +109,7 @@ function PeopleList({ index }: { index: TreeIndex }) {
             <button
               type="button"
               onClick={() => setLimit((l) => l + PAGE_SIZE)}
-              className="w-full border-t border-stone-200 px-4 py-3 font-medium text-brand-800 hover:bg-brand-50"
+              className="w-full border-t border-stone-950/6 px-4 py-3.5 font-medium transition-colors hover:bg-stone-100"
             >
               Xem thêm ({results.length - shown.length} người nữa)
             </button>

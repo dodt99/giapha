@@ -3,10 +3,12 @@ import type { Settings } from '../../shared/api';
 import type { TreeIndex } from '../../shared/tree-index';
 import { errorMessage } from '../api';
 import { AdminOnly } from '../components/AdminOnly';
+import { buttonClass } from '../components/button-class';
+import { useConfirm } from '../components/confirm-context';
 import { Field, RadioList, TextInput } from '../components/form';
 import { PersonPicker } from '../components/PersonPicker';
 import { TreeGate } from '../components/tree';
-import { Button, Card, ErrorBox, Notice } from '../components/ui';
+import { Button, Card, CardTitle, ErrorBox, Notice, PageHeader } from '../components/ui';
 import { useUpdateSettings } from '../mutations';
 import { useOffline } from '../offline/network';
 
@@ -15,7 +17,7 @@ export function SettingsPage() {
     <AdminOnly>
       <TreeGate>
         {(index) => (
-          <div className="space-y-8">
+          <div className="mx-auto max-w-2xl space-y-5">
             <SettingsForm index={index} />
             <ExportCard />
           </div>
@@ -31,24 +33,30 @@ function SettingsForm({ index }: { index: TreeIndex }) {
   const [saved, setSaved] = useState(false);
   const [error, setError] = useState<string | null>(null);
   const update = useUpdateSettings();
+  const confirm = useConfirm();
   const set = <K extends keyof Settings>(key: K, value: Settings[K]) => {
     setSaved(false);
     setSettings((s) => ({ ...s, [key]: value }));
   };
   const rootChanged = (current.rootPersonId ?? null) !== (settings.rootPersonId ?? null);
 
-  function submit(e: FormEvent) {
+  async function submit(e: FormEvent) {
     e.preventDefault();
     setError(null);
-    if (rootChanged && current.rootPersonId && !window.confirm('Đổi thủy tổ sẽ tính lại đời của mọi người. Tiếp tục?')) {
-      return;
+    if (rootChanged && current.rootPersonId) {
+      const ok = await confirm({
+        title: 'Đổi thủy tổ?',
+        body: 'Đời của mọi người trong gia phả sẽ được tính lại.',
+        action: 'Đổi thủy tổ',
+      });
+      if (!ok) return;
     }
     update.mutate(settings, { onSuccess: () => setSaved(true), onError: (err) => setError(errorMessage(err)) });
   }
 
   return (
     <form onSubmit={submit} className="space-y-5" noValidate>
-      <h1 className="text-2xl font-bold text-brand-900">Cài đặt</h1>
+      <PageHeader title="Cài đặt" />
 
       <Card className="space-y-5">
         <Field label="Tên dòng họ" hint='Hiện ở trang chủ, ví dụ "Họ Nguyễn Đình – làng Phú Thượng"'>
@@ -65,7 +73,7 @@ function SettingsForm({ index }: { index: TreeIndex }) {
       </Card>
 
       <Card className="space-y-5">
-        <h2 className="text-lg font-semibold text-brand-900">Ngày giỗ</h2>
+        <CardTitle>Ngày giỗ</CardTitle>
         <Field label="Người mất vào tháng nhuận" group>
           <RadioList
             label="Người mất vào tháng nhuận"
@@ -95,7 +103,7 @@ function SettingsForm({ index }: { index: TreeIndex }) {
       </Card>
 
       <Card className="space-y-3">
-        <h2 className="text-lg font-semibold text-brand-900">Âm lịch trước năm 1976</h2>
+        <CardTitle>Âm lịch trước năm 1976</CardTitle>
         <p className="text-stone-600">
           Từ năm 1968 miền Bắc tính âm lịch theo giờ Hà Nội; miền Nam dùng lịch cũ (giờ Bắc Kinh) đến hết năm 1975.
           Vài ngày âm lịch trong khoảng 1968–1975 vì thế khác nhau giữa hai miền (ví dụ Tết Mậu Thân 1968). Chọn theo nơi
@@ -118,7 +126,7 @@ function SettingsForm({ index }: { index: TreeIndex }) {
       {error && <ErrorBox>{error}</ErrorBox>}
       {saved && <Notice>Đã lưu cài đặt.</Notice>}
       <Button type="submit" disabled={update.isPending} className="min-w-32">
-        Lưu
+        Lưu cài đặt
       </Button>
     </form>
   );
@@ -132,7 +140,7 @@ function ExportCard() {
   const fileName = `giapha-${now.getFullYear()}-${pad(now.getMonth() + 1)}-${pad(now.getDate())}.json`;
   return (
     <Card className="space-y-3">
-      <h2 className="text-lg font-semibold text-brand-900">Tải dữ liệu</h2>
+      <CardTitle>Tải dữ liệu</CardTitle>
       <p className="text-stone-600">
         Tải toàn bộ gia phả (người, hôn nhân, con cái, cài đặt) về máy thành một file JSON, để cất giữ ở nơi khác hoặc
         chuyển sang app khác. File không chứa tài khoản, mật khẩu và nhật ký thay đổi.
@@ -143,7 +151,7 @@ function ExportCard() {
         <a
           href="/api/export.json"
           download={fileName}
-          className="inline-flex items-center justify-center rounded-lg bg-white px-4 py-2.5 font-medium text-stone-800 ring-1 ring-inset ring-stone-300 hover:bg-stone-50"
+          className={buttonClass('secondary')}
         >
           Tải dữ liệu (JSON)
         </a>

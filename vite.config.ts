@@ -33,8 +33,8 @@ export default defineConfig({
           scope: '/',
           display: 'standalone',
           orientation: 'any',
-          background_color: '#fffbeb',
-          theme_color: '#7c2d12',
+          background_color: '#fafaf9',
+          theme_color: '#fafaf9',
           icons: [
             { src: '/icons/icon-192.png', sizes: '192x192', type: 'image/png' },
             { src: '/icons/icon-512.png', sizes: '512x512', type: 'image/png' },
@@ -42,8 +42,8 @@ export default defineConfig({
           ],
         },
         workbox: {
-          // Phần khung của app (HTML, JS, CSS, icon) lưu sẵn để mở được khi không có mạng
-          globPatterns: ['**/*.{js,css,html,svg,png}'],
+          // Phần khung của app (HTML, JS, CSS, icon, phông chữ) lưu sẵn để mở được khi không có mạng
+          globPatterns: ['**/*.{js,css,html,svg,png,woff2}'],
           navigateFallback: '/index.html',
           // API, đăng nhập Google và link lịch luôn đi thẳng tới Worker
           navigateFallbackDenylist: [/^\/api\//, /^\/cal\//],

@@ -6,13 +6,15 @@ import { apiFetch, errorMessage } from '../api';
 import { formatDateTime } from '../format';
 import { calendarFeedUrl, googleCalendarUrl, webcalUrl } from '../gio-view';
 import { useOffline } from '../offline/network';
-import { Checkbox, Dialog } from './form';
-import { Button, Card, ErrorBox } from './ui';
+import { buttonClass } from './button-class';
+import { useConfirm } from './confirm-context';
+import { Checkbox, inputBaseClass } from './form';
+import { ChevronDownIcon } from './icons';
+import { Button, Card, CardTitle, ErrorBox, Loading } from './ui';
 
 const calendarLinkKey = ['calendar-link'] as const;
 
-const linkClass =
-  'inline-flex items-center justify-center rounded-lg bg-white px-4 py-2.5 font-medium text-stone-800 ring-1 ring-inset ring-stone-300 hover:bg-stone-50';
+const linkClass = buttonClass('secondary');
 
 /**
  * Link lịch iCal riêng của người đang đăng nhập: thêm ngày giỗ vào Google
@@ -36,7 +38,7 @@ export function CalendarLinkCard({ branchHead }: { branchHead?: Person }) {
   const offline = useOffline();
   const [onlyBranch, setOnlyBranch] = useState(true);
   const [copied, setCopied] = useState(false);
-  const [confirm, setConfirm] = useState<'renew' | 'remove' | null>(null);
+  const confirm = useConfirm();
 
   const calendar = link.data?.calendar;
   const chi = branchHead && onlyBranch ? branchHead.id : null;
@@ -54,11 +56,30 @@ export function CalendarLinkCard({ branchHead }: { branchHead?: Person }) {
     }
   }
 
+  async function askRenew() {
+    const ok = await confirm({
+      title: 'Đổi sang link mới?',
+      body: 'Link hiện tại sẽ ngừng hoạt động. Nơi nào đã thêm link cũ cần thêm lại bằng link mới.',
+      action: 'Đổi link',
+    });
+    if (ok) renew.mutate();
+  }
+
+  async function askRemove() {
+    const ok = await confirm({
+      title: 'Tắt link lịch?',
+      body: 'Link hiện tại sẽ ngừng hoạt động. Lịch đã thêm vào điện thoại sẽ không còn cập nhật ngày giỗ.',
+      action: 'Tắt link',
+      danger: true,
+    });
+    if (ok) remove.mutate();
+  }
+
   return (
     <Card className="space-y-4">
       <div>
-        <h2 className="text-lg font-semibold text-brand-900">Thêm ngày giỗ vào lịch điện thoại</h2>
-        <p className="mt-1 text-stone-700">
+        <CardTitle>Thêm ngày giỗ vào lịch điện thoại</CardTitle>
+        <p className="mt-2 text-stone-600">
           Đăng ký link lịch này trong Google Calendar hoặc lịch iPhone để ngày giỗ hiện cùng lịch của bạn (kèm lời nhắc
           trước 7 ngày và trước 1 ngày với ứng dụng lịch hỗ trợ). Lịch gồm các ngày giỗ từ đầu tháng trước đến 12 tháng tới và tự cập nhật khi gia phả thay đổi.
         </p>
@@ -69,7 +90,7 @@ export function CalendarLinkCard({ branchHead }: { branchHead?: Person }) {
       {link.isPending && offline ? (
         <p className="text-stone-600">Cần có mạng để xem và tạo link lịch.</p>
       ) : link.isPending ? (
-        <p className="text-stone-500">Đang tải…</p>
+        <Loading />
       ) : !calendar ? (
         <Button onClick={() => renew.mutate()} disabled={renew.isPending}>
           {renew.isPending ? 'Đang tạo…' : 'Tạo link lịch của tôi'}
@@ -90,7 +111,7 @@ export function CalendarLinkCard({ branchHead }: { branchHead?: Person }) {
               value={feedUrl}
               aria-label="Link lịch"
               onFocus={(e) => e.target.select()}
-              className="min-w-0 flex-1 rounded-lg border-0 bg-stone-50 px-3 py-2.5 font-mono text-sm text-stone-800 ring-1 ring-inset ring-stone-300"
+              className={`${inputBaseClass} min-w-0 flex-1 font-mono text-sm`}
             />
             <Button onClick={copy} className="shrink-0">
               {copied ? 'Đã sao chép' : 'Sao chép link'}
@@ -104,14 +125,17 @@ export function CalendarLinkCard({ branchHead }: { branchHead?: Person }) {
               Mở bằng ứng dụng lịch (iPhone, máy Mac)
             </a>
           </div>
-          <p className="text-sm text-stone-600">
+          <p className="text-sm text-stone-500">
             {calendar.lastUsedAt
               ? `Ứng dụng lịch tải lịch lần gần nhất lúc ${formatDateTime(calendar.lastUsedAt)}.`
               : 'Chưa có ứng dụng lịch nào tải link này.'}{' '}
             Link này là của riêng bạn, ai có link đều xem được tên và ngày giỗ, nên đừng chia sẻ công khai.
           </p>
-          <details className="text-sm text-stone-700">
-            <summary className="cursor-pointer font-medium text-brand-800">Hướng dẫn thêm vào lịch</summary>
+          <details className="group text-sm text-stone-600">
+            <summary className="inline-flex cursor-pointer items-center gap-1.5 rounded font-medium text-stone-900 focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-stone-900">
+              Hướng dẫn thêm vào lịch
+              <ChevronDownIcon className="size-4 transition-transform duration-200 group-open:rotate-180" />
+            </summary>
             <ul className="mt-2 list-disc space-y-1.5 pl-5">
               <li>
                 <strong>Google Calendar trên máy tính:</strong> bấm “Thêm vào Google Calendar”, hoặc vào Cài đặt → Thêm lịch →
@@ -129,43 +153,16 @@ export function CalendarLinkCard({ branchHead }: { branchHead?: Person }) {
               </li>
             </ul>
           </details>
-          <div className="flex flex-wrap gap-2 border-t border-stone-200 pt-4">
-            <Button variant="secondary" onClick={() => setConfirm('renew')}>
+          <div className="flex flex-wrap gap-2 border-t border-stone-950/6 pt-4">
+            <Button variant="quiet" size="sm" onClick={() => void askRenew()}>
               Đổi link mới
             </Button>
-            <Button variant="danger" onClick={() => setConfirm('remove')}>
+            <Button variant="danger" size="sm" onClick={() => void askRemove()}>
               Tắt link
             </Button>
           </div>
         </>
       )}
-
-      <Dialog
-        open={confirm !== null}
-        onClose={() => setConfirm(null)}
-        title={confirm === 'remove' ? 'Tắt link lịch?' : 'Đổi sang link mới?'}
-      >
-        <p>
-          {confirm === 'remove'
-            ? 'Link hiện tại sẽ ngừng hoạt động. Lịch đã thêm vào điện thoại sẽ không còn cập nhật ngày giỗ.'
-            : 'Link hiện tại sẽ ngừng hoạt động. Nơi nào đã thêm link cũ cần thêm lại bằng link mới.'}
-        </p>
-        <div className="flex justify-end gap-2">
-          <Button variant="secondary" onClick={() => setConfirm(null)}>
-            Hủy
-          </Button>
-          <Button
-            variant={confirm === 'remove' ? 'danger' : 'primary'}
-            onClick={() => {
-              if (confirm === 'remove') remove.mutate();
-              else renew.mutate();
-              setConfirm(null);
-            }}
-          >
-            {confirm === 'remove' ? 'Tắt link' : 'Đổi link'}
-          </Button>
-        </div>
-      </Dialog>
     </Card>
   );
 }

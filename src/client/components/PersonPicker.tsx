@@ -2,8 +2,9 @@ import { useState } from 'react';
 import { searchByText } from '../../shared/search';
 import { lifeSpan, type TreeIndex } from '../../shared/tree-index';
 import type { Person } from '../../shared/types';
+import { SearchInput } from './form';
+import { Avatar } from './tree';
 import { Button } from './ui';
-import { TextInput } from './form';
 
 function PersonSummary({ person, index }: { person: Person; index: TreeIndex }) {
   const span = lifeSpan(person, index.calendar);
@@ -38,9 +39,10 @@ export function PersonPicker({
 
   if (selected) {
     return (
-      <div className="flex items-center justify-between gap-3 rounded-lg bg-brand-50 px-4 py-3 ring-1 ring-brand-100">
+      <div className="flex items-center gap-3 rounded-xl bg-stone-100 px-4 py-3">
+        <Avatar person={selected} />
         <PersonSummary person={selected} index={index} />
-        <Button variant="secondary" className="shrink-0 py-1.5" onClick={() => onChange(null)}>
+        <Button variant="secondary" size="sm" className="ml-auto shrink-0" onClick={() => onChange(null)}>
           Đổi
         </Button>
       </div>
@@ -52,28 +54,27 @@ export function PersonPicker({
 
   return (
     <div className="space-y-2">
-      <TextInput
-        type="search"
+      <SearchInput
         aria-label={label}
         placeholder={label}
         value={query}
         onChange={(e) => setQuery(e.target.value)}
-        autoComplete="off"
       />
       {query.trim() && (
-        <ul className="divide-y divide-stone-200 overflow-hidden rounded-lg ring-1 ring-stone-200">
+        <ul className="animate-fade rounded-xl p-1 ring-1 ring-stone-950/8">
           {results.map((p) => (
             <li key={p.id}>
               <button
                 type="button"
                 onClick={() => onChange(p.id)}
-                className="flex w-full px-4 py-2.5 text-left hover:bg-brand-50 focus-visible:bg-brand-50 focus-visible:outline-none"
+                className="flex w-full items-center gap-3 rounded-lg px-3 py-2 text-left transition-colors hover:bg-stone-100 focus-visible:bg-stone-100 focus-visible:outline-none"
               >
+                <Avatar person={p} />
                 <PersonSummary person={p} index={index} />
               </button>
             </li>
           ))}
-          {results.length === 0 && <li className="px-4 py-2.5 text-stone-500">Không tìm thấy ai</li>}
+          {results.length === 0 && <li className="px-3 py-2.5 text-stone-500">Không tìm thấy ai</li>}
         </ul>
       )}
     </div>

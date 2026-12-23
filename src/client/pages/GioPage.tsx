@@ -1,18 +1,20 @@
 import { useMemo, useState } from 'react';
-import { Link, useSearchParams } from 'react-router';
+import { useSearchParams } from 'react-router';
 import { gioAnchorOf } from '../../shared/gio';
-import { branchMembers, formatSolar, gioEntriesBetween, weekdayOf } from '../../shared/gio-list';
-import { canChiOfYear, formatIsoDate, solarToJd, solarToLunar, type SolarDate } from '../../shared/lunar';
+import { branchMembers, formatSolar, gioEntriesBetween } from '../../shared/gio-list';
+import { formatIsoDate, solarToJd, solarToLunar, type SolarDate } from '../../shared/lunar';
 import type { TreeIndex } from '../../shared/tree-index';
 import type { Person } from '../../shared/types';
 import { CalendarLinkCard } from '../components/CalendarLinkCard';
 import { Dialog, Segmented } from '../components/form';
 import { GioDayList } from '../components/GioList';
+import { ChevronDownIcon, ChevronLeftIcon, ChevronRightIcon, CloseIcon } from '../components/icons';
 import { PersonPicker } from '../components/PersonPicker';
-import { GenderDot, TreeGate } from '../components/tree';
-import { Button, Card } from '../components/ui';
-import { todaySolar } from '../format';
+import { PersonNameLink, TreeGate } from '../components/tree';
+import { Button, Card, PageHeader } from '../components/ui';
+import { todaySolar, uncapitalize } from '../format';
 import {
+  fullDateText,
   gioRange,
   groupByDay,
   monthGrid,
@@ -33,12 +35,6 @@ const VIEW_OPTIONS = [
   { value: 'thang', label: 'Theo tháng' },
 ] as const;
 
-function lunarTodayText(today: SolarDate, index: TreeIndex): string {
-  const l = solarToLunar(today, index.calendar);
-  if (!l) return '';
-  return ` · ngày ${l.d} tháng ${l.m}${l.leap ? ' nhuận' : ''} năm ${canChiOfYear(l.y)} âm lịch`;
-}
-
 function GioOverview({ index }: { index: TreeIndex }) {
   const [params, setParams] = useSearchParams();
   const [today] = useState(todaySolar);
@@ -52,7 +48,8 @@ function GioOverview({ index }: { index: TreeIndex }) {
       if (value === null) next.delete(key);
       else next.set(key, value);
     }
-    setParams(next, { replace: true });
+    // Đổi bộ lọc thì giữ nguyên chỗ đang xem, không cuộn lên đầu trang
+    setParams(next, { replace: true, preventScrollReset: true });
   };
 
   const members = useMemo(() => (head ? branchMembers(index, head.id) : undefined), [index, head]);
@@ -81,14 +78,8 @@ function GioOverview({ index }: { index: TreeIndex }) {
       : `Không có ngày giỗ nào trong ${view.view} ngày tới.`;
 
   return (
-    <section className="space-y-5">
-      <div>
-        <h1 className="text-2xl font-bold text-brand-900">Ngày giỗ</h1>
-        <p className="mt-1 text-stone-600">
-          Hôm nay {weekdayOf(today).toLowerCase()}, {formatSolar(today)}
-          {lunarTodayText(today, index)}
-        </p>
-      </div>
+    <section className="mx-auto max-w-3xl space-y-6">
+      <PageHeader title="Ngày giỗ" sub={`Hôm nay là ${uncapitalize(fullDateText(today, index.calendar))}`} />
 
       <div className="flex flex-wrap items-center gap-3">
         <Segmented<GioView>
@@ -98,21 +89,21 @@ function GioOverview({ index }: { index: TreeIndex }) {
           onChange={(v) => update({ xem: v === '30' ? null : v, thang: null })}
         />
         {head ? (
-          <span className="inline-flex items-center gap-2 rounded-lg bg-brand-50 py-1.5 pl-3 pr-1.5 ring-1 ring-brand-100">
+          <span className="inline-flex min-h-11 animate-fade items-center gap-1 rounded-xl bg-brand-100 py-1 pr-1.5 pl-4 text-brand-900">
             <span>
-              Chi <strong>{head.fullName}</strong>
+              Chi <strong className="font-semibold">{head.fullName}</strong>
             </span>
             <button
               type="button"
               onClick={() => update({ chi: null })}
-              className="rounded-md px-2 py-0.5 text-brand-800 hover:bg-brand-100"
+              className="flex size-8 items-center justify-center rounded-lg transition-colors hover:bg-brand-200"
               aria-label="Bỏ lọc theo chi"
             >
-              ✕
+              <CloseIcon className="size-4" />
             </button>
           </span>
         ) : (
-          <Button variant="secondary" className="py-2" onClick={() => setChoosingBranch(true)}>
+          <Button variant="secondary" onClick={() => setChoosingBranch(true)}>
             Lọc theo chi…
           </Button>
         )}
@@ -133,7 +124,7 @@ function GioOverview({ index }: { index: TreeIndex }) {
           <p className="text-stone-600">{emptyText}</p>
         ) : (
           <>
-            <p className="mb-3 text-sm text-stone-500">
+            <p className="mb-4 text-sm text-stone-500">
               {count} lần giỗ{head ? ` trong chi ${head.fullName}` : ''}
             </p>
             <GioDayList days={days} index={index} today={today} />
@@ -178,33 +169,34 @@ function MonthCalendar({
   const counts = new Map(days.map((d) => [d.key, d.entries.length]));
   const todayJd = solarToJd(today);
   const isCurrent = month.y === today.y && month.m === today.m;
-  const navButton = 'rounded-lg px-3 py-1.5 text-brand-800 ring-1 ring-inset ring-stone-300 hover:bg-stone-50';
+  const navButton =
+    'flex size-10 items-center justify-center rounded-full text-stone-600 transition hover:bg-stone-100 hover:text-stone-900 active:scale-90 focus-visible:outline-2 focus-visible:outline-stone-900';
 
   return (
-    <Card className="space-y-3" padded={false}>
-      <div className="flex items-center justify-between gap-2 px-4 pt-4">
+    <Card className="space-y-3 p-3 sm:p-5" padded={false}>
+      <div className="flex items-center justify-between gap-2">
         <button type="button" className={navButton} onClick={() => onMonth(shiftMonth(month, -1))} aria-label="Tháng trước">
-          ‹
+          <ChevronLeftIcon />
         </button>
         <div className="text-center">
-          <h2 className="font-semibold text-brand-900">
+          <h2 className="text-lg font-semibold tracking-tight">
             Tháng {month.m}/{month.y}
           </h2>
           {!isCurrent && (
-            <button type="button" className="text-sm text-brand-800 underline" onClick={() => onMonth({ y: today.y, m: today.m })}>
+            <button type="button" className="text-sm text-stone-600 underline underline-offset-4 hover:text-stone-900" onClick={() => onMonth({ y: today.y, m: today.m })}>
               Về tháng này
             </button>
           )}
         </div>
         <button type="button" className={navButton} onClick={() => onMonth(shiftMonth(month, 1))} aria-label="Tháng sau">
-          ›
+          <ChevronRightIcon />
         </button>
       </div>
-      <table className="w-full table-fixed border-collapse text-center">
+      <table className="w-full table-fixed border-collapse text-center tabular-nums">
         <thead>
           <tr className="text-xs text-stone-500">
             {WEEKDAY_HEADERS.map((d) => (
-              <th key={d} scope="col" className="pb-1 font-medium">
+              <th key={d} scope="col" className="py-1.5 font-medium">
                 {d}
               </th>
             ))}
@@ -214,7 +206,7 @@ function MonthCalendar({
           {monthGrid(month.y, month.m).map((week, w) => (
             <tr key={w}>
               {week.map((date, i) => {
-                if (!date) return <td key={i} className="border-t border-stone-100" />;
+                if (!date) return <td key={i} />;
                 const key = formatIsoDate(date);
                 const n = counts.get(key) ?? 0;
                 const lunar = solarToLunar(date, index.calendar);
@@ -222,24 +214,31 @@ function MonthCalendar({
                 const isToday = solarToJd(date) === todayJd;
                 const content = (
                   <>
-                    <span className={`block font-medium ${isToday ? 'text-brand-800' : 'text-stone-900'}`}>{date.d}</span>
-                    <span className={`block text-[11px] ${lunar?.d === 1 ? 'font-semibold text-brand-700' : 'text-stone-500'}`}>
+                    <span className="block font-medium">{date.d}</span>
+                    <span
+                      className={`block text-[11px] leading-4 ${
+                        isToday ? 'text-white/80' : lunar?.d === 1 ? 'font-semibold text-brand-700' : 'text-stone-500'
+                      }`}
+                    >
                       {lunarText}
                     </span>
-                    {n > 0 && (
-                      <span className="mx-auto mt-0.5 block w-fit rounded-full bg-amber-500 px-1.5 text-[11px] font-semibold leading-4 text-white">
-                        {n}
-                      </span>
-                    )}
+                    <span className="mt-1 flex h-1.5 items-center justify-center gap-0.5" aria-hidden="true">
+                      {Array.from({ length: n > 4 ? 1 : n }, (_, k) => (
+                        <span key={k} className={`size-1.5 rounded-full ${isToday ? 'bg-white' : 'bg-brand-700'}`} />
+                      ))}
+                      {n > 4 && (
+                        <span className={`text-[11px] leading-none font-semibold ${isToday ? '' : 'text-brand-700'}`}>×{n}</span>
+                      )}
+                    </span>
                   </>
                 );
-                const base = `block h-full w-full rounded-lg px-0.5 py-1.5 ${isToday ? 'ring-2 ring-inset ring-brand-600' : ''}`;
+                const base = `block h-full w-full rounded-xl px-0.5 py-1.5 ${isToday ? 'bg-stone-900 text-white' : ''}`;
                 return (
-                  <td key={i} className="h-16 border-t border-stone-100 p-0.5 align-top">
+                  <td key={i} className="h-16 p-0.5 align-top">
                     {n > 0 ? (
                       <button
                         type="button"
-                        className={`${base} bg-amber-50 hover:bg-amber-100`}
+                        className={`${base} transition active:scale-95 ${isToday ? 'hover:bg-stone-700' : 'bg-brand-50 hover:bg-brand-100'}`}
                         aria-label={`${formatSolar(date)}: ${n} ngày giỗ`}
                         onClick={() => document.getElementById(`ngay-${key}`)?.scrollIntoView({ behavior: 'smooth' })}
                       >
@@ -255,24 +254,24 @@ function MonthCalendar({
           ))}
         </tbody>
       </table>
-      <p className="px-4 pb-3 text-xs text-stone-500">Số nhỏ là ngày âm lịch; số trong ô màu cam là số người có giỗ.</p>
+      <p className="px-1 text-xs text-stone-500">Số nhỏ là ngày âm lịch; mỗi chấm đỏ là một người có giỗ. Bấm vào ngày để xem.</p>
     </Card>
   );
 }
 
 function MissingDeaths({ persons }: { persons: Person[] }) {
   return (
-    <details className="rounded-xl bg-white px-5 py-4 shadow-sm ring-1 ring-stone-200">
-      <summary className="cursor-pointer text-stone-700">
-        {persons.length} người đã mất chưa đủ ngày, tháng mất nên chưa tính được ngày giỗ
+    <details className="group rounded-2xl bg-white ring-1 ring-stone-950/6">
+      <summary className="flex cursor-pointer items-center gap-3 rounded-2xl px-5 py-4 text-stone-600 transition-colors hover:text-stone-900 focus-visible:outline-2 focus-visible:outline-stone-900 sm:px-6">
+        <span className="flex-1">
+          {persons.length} người đã mất chưa đủ ngày, tháng mất nên chưa tính được ngày giỗ
+        </span>
+        <ChevronDownIcon className="size-4 transition-transform duration-200 group-open:rotate-180" />
       </summary>
-      <ul className="mt-3 flex flex-wrap gap-x-4 gap-y-1.5">
+      <ul className="flex flex-wrap gap-x-5 gap-y-2.5 px-5 pb-5 sm:px-6">
         {persons.slice(0, 200).map((p) => (
           <li key={p.id}>
-            <Link to={`/nguoi/${p.id}`} className="inline-flex items-center gap-1.5 text-brand-800 hover:underline">
-              <GenderDot gender={p.gender} />
-              {p.fullName}
-            </Link>
+            <PersonNameLink person={p} />
           </li>
         ))}
         {persons.length > 200 && <li className="text-stone-500">và {persons.length - 200} người khác</li>}
@@ -302,15 +301,15 @@ function BranchDialog({
   }
   return (
     <Dialog open onClose={onClose} title="Xem ngày giỗ của một chi">
-      <p className="text-stone-700">
+      <p className="text-stone-600">
         Chọn người đứng đầu chi. Danh sách gồm người đó, con cháu và vợ/chồng của họ.
       </p>
       {suggestions.length > 0 && (
         <div className="space-y-2">
-          <p className="text-sm font-medium text-stone-600">Các con của thủy tổ</p>
+          <p className="text-sm font-medium">Các con của thủy tổ</p>
           <div className="flex flex-wrap gap-2">
             {suggestions.map((p) => (
-              <Button key={p.id} variant="secondary" className="py-1.5" onClick={() => onPick(p.id)}>
+              <Button key={p.id} variant="secondary" size="sm" onClick={() => onPick(p.id)}>
                 {p.fullName}
               </Button>
             ))}
@@ -318,11 +317,11 @@ function BranchDialog({
         </div>
       )}
       <div className="space-y-2">
-        <p className="text-sm font-medium text-stone-600">Hoặc tìm người khác</p>
+        <p className="text-sm font-medium">Hoặc tìm người khác</p>
         <PersonPicker index={index} value={null} onChange={(id) => id && onPick(id)} />
       </div>
       <div className="flex justify-end">
-        <Button variant="secondary" onClick={onClose}>
+        <Button variant="quiet" onClick={onClose}>
           Hủy
         </Button>
       </div>

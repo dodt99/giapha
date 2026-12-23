@@ -1,6 +1,8 @@
 import { memo, useCallback, useLayoutEffect, useRef, useState, type MouseEvent, type ReactNode } from 'react';
 import { lifeSpan, type TreeIndex } from '../../shared/tree-index';
 import type { Person } from '../../shared/types';
+import { FitIcon, MinusIcon, PlusIcon, TargetIcon } from '../components/icons';
+import { animateLayoutChange } from './animate-layout';
 import { intersects, ROW_GAP, ROW_H, type ChartLayout, type PlacedBox, type PlacedCard, type Rect } from './layout';
 import type { ChartBox } from './model';
 import { usePanZoom } from './usePanZoom';
@@ -33,6 +35,8 @@ interface ChartViewProps {
   children?: ReactNode;
 }
 
+/** Khoảng cách từ thẻ nhà tới mép trên, đủ chỗ cho nhãn "Đời 1". */
+const HOME_TOP = 56;
 /** Tỉ lệ dễ đọc khi đưa một người vào giữa. */
 const readableScale = (w: number) => (w < 640 ? 0.8 : 1);
 
@@ -81,10 +85,17 @@ export function ChartView({
     }
   }, []);
 
+  const layoutRef = useRef(layout);
+  useLayoutEffect(() => {
+    layoutRef.current = layout;
+  });
+
   const pz = usePanZoom({ viewport: viewportRef, world: worldRef, bounds: layout.bounds, onChange });
 
   const shown = useRef<ChartLayout | null>(null);
   const handledFocus = useRef(0);
+  /** Thẻ vừa được đưa vào giữa màn hình (không cần dời thêm khi bảng thông tin hiện ra). */
+  const focusedCard = useRef<string | null>(null);
   /** Hộp vừa bấm mở/thu gọn: giữ nguyên chỗ trên màn hình để không bị "nhảy". */
   const anchorRef = useRef<string | null>(null);
 
@@ -93,10 +104,27 @@ export function ChartView({
       const fit = fitTransform(layout.bounds, w, h, 1);
       const home = layout.cardByKey.get(homeCardKey);
       if (fit.k >= 0.55 || !home) return fit;
-      return centerOn(home, w, h, readableScale(w), homePlacement === 'top' ? 24 : undefined);
+      return centerOn(home, w, h, readableScale(w), homePlacement === 'top' ? HOME_TOP : undefined);
     },
     [layout, homeCardKey, homePlacement],
   );
+
+  /** Dời khung nhìn lên nếu bảng thông tin (`data-sheet`) che mất thẻ. */
+  const clearOfSheet = useCallback((t: Transform, card: Rect): Transform => {
+    const sheet = viewportRef.current?.parentElement?.querySelector<HTMLElement>('[data-sheet]');
+    if (!sheet) return t;
+    const GAP = 20;
+    const left = card.x * t.k + t.x;
+    const bottom = (card.y + card.h) * t.k + t.y;
+    const hidden =
+      bottom > sheet.offsetTop - GAP &&
+      left < sheet.offsetLeft + sheet.offsetWidth &&
+      left + card.w * t.k > sheet.offsetLeft;
+    if (!hidden) return t;
+    // Không đẩy thẻ ra khỏi mép trên
+    const top = card.y * t.k + t.y;
+    return { ...t, y: t.y - Math.min(bottom - (sheet.offsetTop - GAP), Math.max(0, top - GAP)) };
+  }, []);
 
   const sync = useCallback(() => {
     const { w, h } = pz.size();
@@ -114,19 +142,34 @@ export function ChartView({
         const b = layout.boxByKey.get(key);
         const t = pz.get();
         pz.set(a && b ? { ...t, x: t.x + (a.x - b.x) * t.k, y: t.y + (a.y - b.y) * t.k } : t);
+        if (a && b && worldRef.current) {
+          animateLayoutChange(worldRef.current, prev, layout, { x: b.x - a.x, y: b.y - a.y });
+        }
       }
     }
     if (focus && focus.nonce !== handledFocus.current) {
       const card = layout.cardByKey.get(focus.cardKey);
       if (card) {
         handledFocus.current = focus.nonce;
+        focusedCard.current = focus.cardKey;
         const k = Math.max(pz.get().k, readableScale(w));
-        pz.set(centerOn(card, w, h, Math.min(k, 1.25)), prev !== null);
+        pz.set(clearOfSheet(centerOn(card, w, h, Math.min(k, 1.25)), card), prev !== null);
       }
     }
-  }, [layout, focus, pz, placeHome, rootKey]);
+  }, [layout, focus, pz, placeHome, rootKey, clearOfSheet]);
 
   useLayoutEffect(sync, [sync]);
+
+  // Bấm vào thẻ nằm dưới chỗ bảng thông tin sắp hiện: dời phả đồ để vẫn thấy thẻ đó.
+  useLayoutEffect(() => {
+    const justFocused = focusedCard.current === selectedKey;
+    focusedCard.current = null;
+    const card = selectedKey ? layoutRef.current.cardByKey.get(selectedKey) : undefined;
+    if (!card || justFocused) return;
+    const t = pz.get();
+    const moved = clearOfSheet(t, card);
+    if (moved !== t) pz.set(moved, true);
+  }, [selectedKey, pz, clearOfSheet]);
 
   // Khung nhìn đổi kích thước (xoay điện thoại, đổi cỡ cửa sổ): vẽ lần đầu nếu
   // trước đó chưa đo được, và giữ phả đồ trong màn hình.
@@ -167,7 +210,7 @@ export function ChartView({
   const goHome = () => {
     const { w, h } = pz.size();
     const home = layout.cardByKey.get(homeCardKey);
-    if (home) pz.set(centerOn(home, w, h, readableScale(w), homePlacement === 'top' ? 24 : undefined), true);
+    if (home) pz.set(centerOn(home, w, h, readableScale(w), homePlacement === 'top' ? HOME_TOP : undefined), true);
   };
   const fitAll = () => {
     const { w, h } = pz.size();
@@ -180,20 +223,21 @@ export function ChartView({
   const paths = layout.paths.filter((p) => intersects(p.bbox, visible));
 
   return (
-    <div className="relative h-full w-full overflow-hidden bg-stone-50">
+    <div className="relative h-full w-full overflow-hidden">
       <div
         ref={viewportRef}
         tabIndex={0}
         role="region"
         aria-label="Phả đồ. Kéo để di chuyển, cuộn hoặc chụm hai ngón để phóng to, thu nhỏ; phím mũi tên để di chuyển, phím + và − để phóng to, thu nhỏ."
         onClick={handleClick}
-        className="absolute inset-0 cursor-grab touch-none select-none outline-none focus-visible:ring-2 focus-visible:ring-inset focus-visible:ring-brand-700 data-[dragging=true]:cursor-grabbing"
+        className="absolute inset-0 cursor-grab touch-none select-none outline-none focus-visible:ring-2 focus-visible:ring-inset focus-visible:ring-stone-900 data-[dragging=true]:cursor-grabbing"
       >
-        <div ref={worldRef} className="absolute left-0 top-0 origin-top-left will-change-transform">
+        <div ref={worldRef} className="absolute left-0 top-0 origin-top-left">
           <svg className="absolute left-0 top-0 overflow-visible" width="1" height="1" aria-hidden="true">
             {paths.map((p) => (
               <path
                 key={p.key}
+                data-path={p.key}
                 d={p.d}
                 fill="none"
                 stroke="#a8a29e"
@@ -231,7 +275,7 @@ export function ChartView({
               <div
                 key={r.depth}
                 data-y={r.y}
-                className="absolute left-1.5 top-0 rounded-md bg-brand-800/80 px-1.5 py-px text-[11px] font-medium text-white shadow-sm"
+                className="absolute left-2.5 top-0 rounded-full bg-white/90 px-2 py-px text-[11px] font-medium text-stone-600 ring-1 ring-stone-950/8"
               >
                 {label}
               </div>
@@ -240,18 +284,18 @@ export function ChartView({
         })}
       </div>
 
-      <div className="absolute bottom-3 right-3 z-10 flex flex-col overflow-hidden rounded-lg bg-white shadow-md ring-1 ring-stone-300">
+      <div className="absolute right-3 bottom-3 z-10 flex flex-col rounded-2xl bg-white p-1 shadow-lg shadow-stone-950/5 ring-1 ring-stone-950/8">
         <ZoomButton label="Phóng to" onClick={() => pz.zoomBy(1.3)}>
-          <path d="M12 5v14M5 12h14" />
+          <PlusIcon />
         </ZoomButton>
         <ZoomButton label="Thu nhỏ" onClick={() => pz.zoomBy(1 / 1.3)}>
-          <path d="M5 12h14" />
+          <MinusIcon />
         </ZoomButton>
         <ZoomButton label="Xem toàn bộ phả đồ" onClick={fitAll}>
-          <path d="M4 9V4h5M20 9V4h-5M4 15v5h5M20 15v5h-5" />
+          <FitIcon />
         </ZoomButton>
         <ZoomButton label={homeLabel} onClick={goHome}>
-          <path d="M4 11l8-7 8 7M6 9.5V20h12V9.5" />
+          <TargetIcon />
         </ZoomButton>
       </div>
 
@@ -280,11 +324,9 @@ function ZoomButton({ label, onClick, children }: { label: string; onClick: () =
       onClick={onClick}
       aria-label={label}
       title={label}
-      className="flex size-10 items-center justify-center text-stone-700 hover:bg-brand-50 focus-visible:bg-brand-50 focus-visible:outline-none [&+&]:border-t [&+&]:border-stone-200"
+      className="flex size-10 items-center justify-center rounded-xl text-stone-600 transition hover:bg-stone-100 hover:text-stone-900 focus-visible:bg-stone-100 focus-visible:outline-none active:scale-90"
     >
-      <svg viewBox="0 0 24 24" className="size-5" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round" aria-hidden="true">
-        {children}
-      </svg>
+      {children}
     </button>
   );
 }
@@ -293,7 +335,8 @@ const BoxFrame = memo(function BoxFrame({ placed }: { placed: PlacedBox }) {
   if (placed.box.type === 'ref') return null;
   return (
     <div
-      className="absolute rounded-xl bg-amber-100/80 ring-1 ring-amber-300/70"
+      data-box={placed.box.key}
+      className="absolute rounded-2xl bg-white shadow-sm shadow-stone-950/5 ring-1 ring-stone-950/10"
       style={{ left: placed.x, top: placed.y, width: placed.w, height: placed.h }}
     />
   );
@@ -308,16 +351,23 @@ const BoxExtras = memo(function BoxExtras({ placed, name }: { placed: PlacedBox;
         <button
           type="button"
           data-toggle={box.key}
+          data-box={box.key}
           aria-expanded={toggle.open}
           aria-label={toggle.open ? `Thu gọn nhánh của ${name}` : `Mở nhánh của ${name} (${toggle.count} con)`}
-          className="absolute flex h-[22px] min-w-[30px] items-center justify-center rounded-full bg-white px-1.5 text-xs font-semibold text-brand-800 shadow ring-1 ring-stone-300 hover:bg-brand-50 focus-visible:outline-2 focus-visible:outline-brand-700"
-          style={{ left: placed.x + placed.w - 34, top: placed.y + placed.h - 11 }}
+          // before: nới vùng bấm rộng hơn hình nút cho dễ chạm
+          className={`absolute flex h-6 min-w-8 items-center justify-center rounded-full px-1.5 text-xs font-semibold transition-colors before:absolute before:-inset-2.5 focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-stone-900 ${
+            toggle.open
+              ? 'bg-white text-stone-600 ring-1 ring-stone-950/12 hover:bg-stone-100'
+              : 'bg-stone-900 text-white hover:bg-stone-700'
+          }`}
+          style={{ left: placed.x + placed.w - 40, top: placed.y + placed.h - 12 }}
         >
-          {toggle.open ? '−' : `+${toggle.count}`}
+          {toggle.open ? <MinusIcon className="size-4" /> : `+${toggle.count}`}
         </button>
       )}
       {box.note && (
         <p
+          data-box={box.key}
           className="absolute truncate text-center text-[11px] text-stone-500"
           style={{ left: placed.x, top: placed.y + placed.h + 4, width: placed.w }}
         >
@@ -328,10 +378,10 @@ const BoxExtras = memo(function BoxExtras({ placed, name }: { placed: PlacedBox;
   );
 });
 
-const GENDER_EDGE: Record<Person['gender'], string> = {
-  male: 'border-l-sky-600',
-  female: 'border-l-rose-500',
-  unknown: 'border-l-stone-400',
+const GENDER_BAR: Record<Person['gender'], string> = {
+  male: 'before:bg-nam',
+  female: 'before:bg-nu',
+  unknown: 'before:bg-stone-400',
 };
 
 const Card = memo(function Card({
@@ -357,9 +407,9 @@ const Card = memo(function Card({
   const isRef = card.box.ref !== null;
   const style = { left: card.x, top: card.y, width: card.w, height: card.h };
   const ring = selected
-    ? 'ring-2 ring-brand-700 ring-offset-1'
+    ? 'ring-2 ring-stone-900'
     : marked
-      ? 'ring-2 ring-amber-500 ring-offset-1'
+      ? 'ring-2 ring-brand-600'
       : '';
 
   if (isRef) {
@@ -367,18 +417,19 @@ const Card = memo(function Card({
       <button
         type="button"
         data-card={card.key}
+        data-box={card.box.key}
         style={style}
-        className={`absolute flex flex-col justify-center rounded-lg border border-dashed border-stone-400 bg-white/90 px-2 text-left hover:bg-brand-50 ${ring}`}
+        className={`absolute flex flex-col justify-center rounded-xl border border-dashed border-stone-400 bg-white px-3 text-left transition-colors hover:bg-stone-100 ${ring}`}
       >
         {card.box.ref === 'children' ? (
           <>
             <span className="text-[11px] leading-[14px] text-stone-500">Các con của cặp này</span>
-            <span className="line-clamp-2 text-[12px] leading-4 text-brand-800">↪ xem ở nhánh {refOwner}</span>
+            <span className="line-clamp-2 text-[12px] leading-4 text-stone-900">↪ xem ở nhánh {refOwner}</span>
           </>
         ) : (
           <>
             <span className="text-[11px] leading-[14px] text-stone-500">{label ?? 'Xem ở nhánh khác'}</span>
-            <span className="line-clamp-2 text-[12px] font-semibold leading-4 text-brand-800">↪ {person.fullName}</span>
+            <span className="line-clamp-2 text-[12px] font-semibold leading-4 text-stone-900">↪ {person.fullName}</span>
           </>
         )}
       </button>
@@ -389,16 +440,19 @@ const Card = memo(function Card({
     <button
       type="button"
       data-card={card.key}
+      data-box={card.box.key}
       key={flash || undefined}
       style={style}
-      className={`absolute flex flex-col justify-center rounded-lg border border-l-4 border-stone-300 px-2 text-left shadow-sm hover:border-stone-400 ${
-        GENDER_EDGE[person.gender]
-      } ${person.living === 'deceased' ? 'bg-stone-200/80' : 'bg-white'} ${ring} ${flash ? 'chart-flash' : ''}`}
+      className={`absolute flex flex-col justify-center rounded-[11px] pr-2 pl-[18px] text-left transition-colors before:absolute before:inset-y-3 before:left-2 before:w-[3px] before:rounded-full ${
+        GENDER_BAR[person.gender]
+      } ${person.living === 'deceased' ? 'bg-stone-100 hover:bg-stone-200/80' : 'bg-white hover:bg-stone-100'} ${ring} ${
+        flash ? 'chart-flash' : ''
+      }`}
     >
       {label && <span className="truncate text-[11px] leading-[14px] text-stone-500">{label}</span>}
       <span className="line-clamp-2 text-[13px] font-semibold leading-4 text-stone-900">{person.fullName}</span>
       {(span || person.commonName) && (
-        <span className="truncate text-[11px] leading-[14px] text-stone-600">{span || person.commonName}</span>
+        <span className="truncate text-[11px] leading-[15px] text-stone-600">{span || person.commonName}</span>
       )}
     </button>
   );

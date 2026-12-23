@@ -7,7 +7,7 @@ import { AdminOnly } from '../components/AdminOnly';
 import { Checkbox } from '../components/form';
 import { PersonFields } from '../components/PersonFields';
 import { TreeGate } from '../components/tree';
-import { Button, Card, ErrorBox } from '../components/ui';
+import { Button, Card, ErrorBox, PageHeader } from '../components/ui';
 import { useCreatePerson, useUpdatePerson, useUpdateSettings } from '../mutations';
 import { buildPerson, personDraft, type PersonErrors } from '../person-draft';
 import { RETURN_PARAM, returnPathWithFocus } from '../return-to';
@@ -29,7 +29,7 @@ function FormActions({ pending, label = 'Lưu' }: { pending: boolean; label?: st
       <Button type="submit" disabled={pending} className="min-w-32">
         {label}
       </Button>
-      <Button variant="secondary" onClick={() => navigate(-1)}>
+      <Button variant="quiet" onClick={() => navigate(-1)}>
         Hủy
       </Button>
     </div>
@@ -60,18 +60,18 @@ function NewPersonForm({ index }: { index: TreeIndex }) {
             flash += '. Chưa đặt được làm thủy tổ, hãy bấm "Đặt làm thủy tổ" bên dưới.';
           }
         }
-        navigate(`/nguoi/${data.id}`, { replace: true, state: { flash } });
+        navigate(`/nguoi/${data.id}`, { replace: true, state: { flash }, viewTransition: true });
       },
       onError: (err) => setErrors({ form: errorMessage(err) }),
     });
   }
 
   return (
-    <form onSubmit={submit} className="space-y-5" noValidate>
-      <h1 className="text-2xl font-bold text-brand-900">Thêm người</h1>
-      <p className="text-stone-600">
-        Để thêm vợ/chồng, con hay cha mẹ của một người đã có, hãy mở hồ sơ người đó rồi bấm nút thêm tương ứng.
-      </p>
+    <form onSubmit={submit} className="mx-auto max-w-2xl space-y-5" noValidate>
+      <PageHeader
+        title="Thêm người"
+        sub="Để thêm vợ/chồng, con hay cha mẹ của một người đã có, hãy mở hồ sơ người đó rồi bấm nút thêm tương ứng."
+      />
       <Card>
         <PersonFields draft={draft} onChange={setDraft} errors={errors} calendar={index.calendar} autoFocus />
       </Card>
@@ -120,6 +120,7 @@ function EditPersonForm({ person, index }: { person: Person; index: TreeIndex })
         onSuccess: () =>
           navigate(returnPathWithFocus(params.get(RETURN_PARAM), person.id) ?? `/nguoi/${person.id}`, {
             replace: true,
+            viewTransition: true,
             state: { flash: `Đã lưu thay đổi của ${person.fullName}` },
           }),
         onError: (err) => setErrors({ form: errorMessage(err) }),
@@ -128,8 +129,8 @@ function EditPersonForm({ person, index }: { person: Person; index: TreeIndex })
   }
 
   return (
-    <form onSubmit={submit} className="space-y-5" noValidate>
-      <h1 className="text-2xl font-bold text-brand-900">Sửa thông tin: {person.fullName}</h1>
+    <form onSubmit={submit} className="mx-auto max-w-2xl space-y-5" noValidate>
+      <PageHeader title={`Sửa thông tin: ${person.fullName}`} />
       <Card>
         <PersonFields draft={draft} onChange={setDraft} errors={errors} calendar={index.calendar} />
       </Card>

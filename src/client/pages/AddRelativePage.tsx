@@ -9,7 +9,7 @@ import { Field, Segmented, Select, TextInput } from '../components/form';
 import { PersonFields } from '../components/PersonFields';
 import { PersonPicker } from '../components/PersonPicker';
 import { TreeGate } from '../components/tree';
-import { Button, Card, ErrorBox } from '../components/ui';
+import { Button, Card, ErrorBox, PageHeader } from '../components/ui';
 import { useAddRelative } from '../mutations';
 import { buildPerson, personDraft, type PersonErrors } from '../person-draft';
 import { KIND_OPTIONS, parseOrder, STATUS_OPTIONS } from '../relation-options';
@@ -134,6 +134,7 @@ function AddRelativeForm({ anchor, relation, index }: { anchor: Person; relation
       onSuccess: ({ data }) =>
         navigate(returnPathWithFocus(params.get(RETURN_PARAM), data.person.id) ?? `/nguoi/${anchor.id}`, {
           replace: true,
+          viewTransition: true,
           state: { flash: `Đã thêm ${data.person.fullName}` },
         }),
       onError: (err) => setErrors({ form: errorMessage(err) }),
@@ -141,8 +142,8 @@ function AddRelativeForm({ anchor, relation, index }: { anchor: Person; relation
   }
 
   return (
-    <form onSubmit={submit} className="space-y-5" noValidate>
-      <h1 className="text-2xl font-bold text-brand-900">{title}</h1>
+    <form onSubmit={submit} className="mx-auto max-w-2xl space-y-5" noValidate>
+      <PageHeader title={title} />
 
       <Card className="space-y-5">
         {relation === 'spouse' && (
@@ -210,7 +211,7 @@ function AddRelativeForm({ anchor, relation, index }: { anchor: Person; relation
           onChange={setMode}
           options={[
             { value: 'new', label: 'Nhập người mới' },
-            { value: 'existing', label: 'Chọn người đã có trong gia phả' },
+            { value: 'existing', label: 'Chọn người đã có' },
           ]}
         />
       </Card>
@@ -246,7 +247,7 @@ function AddRelativeForm({ anchor, relation, index }: { anchor: Person; relation
         <Button type="submit" disabled={add.isPending} className="min-w-32">
           Lưu
         </Button>
-        <Button variant="secondary" onClick={() => navigate(-1)}>
+        <Button variant="quiet" onClick={() => navigate(-1)}>
           Hủy
         </Button>
       </div>

@@ -1,7 +1,8 @@
 import { useId, useMemo, useState, type KeyboardEvent } from 'react';
 import { searchByText } from '../../shared/search';
 import { lifeSpan, type TreeIndex } from '../../shared/tree-index';
-import { inputBaseClass } from '../components/form';
+import { SearchInput } from '../components/form';
+import { Avatar } from '../components/tree';
 
 /** Ô tìm người trên phả đồ (gõ không dấu cũng được). */
 export function ChartSearch({
@@ -47,8 +48,7 @@ export function ChartSearch({
 
   return (
     <div className={`relative ${className}`}>
-      <input
-        type="search"
+      <SearchInput
         role="combobox"
         aria-label="Tìm người trên phả đồ"
         aria-expanded={showList}
@@ -56,7 +56,6 @@ export function ChartSearch({
         aria-activedescendant={showList && results[active] ? `${id}-${active}` : undefined}
         aria-autocomplete="list"
         placeholder="Tìm người trên phả đồ"
-        autoComplete="off"
         value={query}
         onChange={(e) => {
           setQuery(e.target.value);
@@ -66,14 +65,13 @@ export function ChartSearch({
         onFocus={() => setOpen(true)}
         onBlur={() => setOpen(false)}
         onKeyDown={onKeyDown}
-        className={`${inputBaseClass} w-full py-2`}
       />
       {showList && (
         <ul
           id={`${id}-list`}
           role="listbox"
           aria-label="Kết quả tìm"
-          className="absolute inset-x-0 top-full z-30 mt-1 max-h-80 overflow-y-auto rounded-lg bg-white shadow-lg ring-1 ring-stone-300"
+          className="absolute inset-x-0 top-full z-30 mt-2 max-h-80 origin-top animate-pop overflow-y-auto rounded-2xl bg-white p-1.5 shadow-xl ring-1 ring-stone-950/8"
         >
           {results.map((p, i) => {
             const gen = index.generation(p.id);
@@ -90,11 +88,14 @@ export function ChartSearch({
                   pick(p.id);
                 }}
                 onMouseEnter={() => setActive(i)}
-                className={`cursor-pointer px-3 py-2 ${i === active ? 'bg-brand-50' : ''}`}
+                className={`flex cursor-pointer items-center gap-3 rounded-xl px-2.5 py-2 ${i === active ? 'bg-stone-100' : ''}`}
               >
-                <span className="font-medium">{p.fullName}</span>
-                {p.commonName && <span className="text-stone-600"> ({p.commonName})</span>}
-                {detail && <span className="block text-sm text-stone-500">{detail}</span>}
+                <Avatar person={p} />
+                <span className="min-w-0">
+                  <span className="font-medium">{p.fullName}</span>
+                  {p.commonName && <span className="text-stone-600"> ({p.commonName})</span>}
+                  {detail && <span className="block text-sm text-stone-500">{detail}</span>}
+                </span>
               </li>
             );
           })}
