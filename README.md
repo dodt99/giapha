@@ -2,7 +2,7 @@
 
 Ứng dụng web (PWA) ghi chép và xem gia phả của một dòng họ: phả đồ tương tác, ngày giỗ theo âm lịch Việt Nam, xem được khi mất mạng. Chạy trên Cloudflare Workers + D1, gói miễn phí.
 
-Thiết kế chi tiết: [docs/design.md](docs/design.md). Đưa lên mạng: [docs/huong-dan-trien-khai.md](docs/huong-dan-trien-khai.md).
+Code xử lý thế nào, từng luồng một: [docs/luong-xu-ly/](docs/luong-xu-ly/README.md). Thiết kế chi tiết: [docs/design.md](docs/design.md). Đưa lên mạng: [docs/huong-dan-trien-khai.md](docs/huong-dan-trien-khai.md).
 
 ## Yêu cầu
 
