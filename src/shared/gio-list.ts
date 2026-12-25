@@ -24,7 +24,9 @@ export function relationToClan(index: TreeIndex, person: Person): string | null 
     const spouseId = spouseOf(union, person.id);
     const spouse = spouseId ? index.person(spouseId) : undefined;
     if (!spouse || !index.isDescendant(spouse.id)) continue;
-    const label = spouseLabel(person.gender, rankOf(union, spouse.id), index.unionsOf(spouse.id).length);
+    // Chỉ đếm cặp đủ hai người: nhóm con chưa rõ mẹ/cha không phải một cuộc hôn nhân.
+    const coupleCount = index.unionsOf(spouse.id).filter((u) => u.partner2Id !== null).length;
+    const label = spouseLabel(person.gender, rankOf(union, spouse.id), coupleCount);
     return `${label} của ${spouse.fullName}`;
   }
   return null;

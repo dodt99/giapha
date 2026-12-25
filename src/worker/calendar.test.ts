@@ -107,6 +107,25 @@ describe('GET /cal/<token>.ics', () => {
     expect(await all.text()).toContain(other.fullName);
   });
 
+  it('người đứng đầu chi đã bị xóa: 404, không trả ngày giỗ của cả họ', async () => {
+    const death = { cal: 'lunar', m: 1, d: 10 } as const;
+    const head = await addPerson('Nguyễn Văn Trưởng', { living: 'deceased', death });
+    await addPerson('Nguyễn Văn Khác', { living: 'deceased', death });
+    const { token } = (await renew()).calendar!;
+    const path = `/cal/${token}.ics?chi=${head.id}`;
+    const before = await callPath(path);
+    expect(before.status).toBe(200);
+    const etag = before.headers.get('etag')!;
+
+    await expectJson(call('DELETE', `/persons/${head.id}`), 200);
+    const after = await callPath(path, { headers: { 'if-none-match': etag } });
+    expect(after.status).toBe(404);
+    expect(after.headers.get('cache-control')).toBe('no-store');
+    expect(await after.text()).not.toContain('Nguyễn Văn Khác');
+    // Link của cả họ vẫn dùng được
+    expect((await feed(token)).status).toBe(200);
+  });
+
   it('token sai hoặc tài khoản đã bị xóa: 404', async () => {
     expect((await feed('khong-hop-le')).status).toBe(404);
     expect((await feed('A'.repeat(32))).status).toBe(404);

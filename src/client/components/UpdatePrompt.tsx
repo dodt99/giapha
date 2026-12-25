@@ -24,10 +24,11 @@ export function UpdatePrompt() {
 
   if (!needRefresh && !offlineReady) return null;
   return (
-    <div className="fixed inset-x-0 bottom-0 z-50 flex justify-center p-3 sm:justify-end">
+    // Khung ngoài trải hết chiều ngang: không nhận bấm, để các nút bên dưới vẫn dùng được
+    <div className="pointer-events-none fixed inset-x-0 bottom-0 z-50 flex justify-center p-3 sm:justify-end">
       <div
         role="status"
-        className="w-full max-w-sm space-y-3 rounded-xl bg-white p-4 text-stone-900 shadow-lg ring-1 ring-stone-200"
+        className="pointer-events-auto w-full max-w-sm space-y-3 rounded-xl bg-white p-4 text-stone-900 shadow-lg ring-1 ring-stone-200"
       >
         {needRefresh ? (
           <>

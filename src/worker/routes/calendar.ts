@@ -44,12 +44,13 @@ calendarLinkRoutes.delete('/', async (c) => {
 /** Đổi định dạng nội dung lịch thì tăng số này để ứng dụng lịch tải lại. */
 const FEED_FORMAT = 1;
 
-const notFound = (c: Context<AppEnv>) =>
-  c.text('Không tìm thấy lịch. Link có thể đã được đổi hoặc tắt.', 404, { 'Cache-Control': 'no-store' });
+const notFound = (c: Context<AppEnv>, message = 'Không tìm thấy lịch. Link có thể đã được đổi hoặc tắt.') =>
+  c.text(message, 404, { 'Cache-Control': 'no-store' });
 
 /**
  * GET /cal/<token>.ics[?chi=<id>]: không cần đăng nhập, xác thực bằng token. Tài
- * khoản chủ token phải vẫn còn. `chi` chỉ lấy ngày giỗ trong chi của một người.
+ * khoản chủ token phải vẫn còn. `chi` chỉ lấy ngày giỗ trong chi của một người;
+ * người đó không còn trong gia phả thì trả 404, không trả ngày giỗ của cả họ.
  * Trả 304 nếu dữ liệu và khoảng thời gian của lịch chưa đổi.
  */
 export async function calendarFeed(c: Context<AppEnv>) {
@@ -77,7 +78,11 @@ export async function calendarFeed(c: Context<AppEnv>) {
   }
 
   const tree = await loadCalendarTree(db);
-  const ics = gioCalendar(buildTreeIndex(tree), {
+  const index = buildTreeIndex(tree);
+  if (chi && !index.person(chi)) {
+    return notFound(c, 'Không tìm thấy người đứng đầu chi này. Hãy lấy link mới ở trang Ngày giỗ.');
+  }
+  const ics = gioCalendar(index, {
     origin: new URL(c.req.url).origin,
     now,
     branchHeadId: chi || undefined,
