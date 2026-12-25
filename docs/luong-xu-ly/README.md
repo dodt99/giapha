@@ -1,6 +1,6 @@
 # Các luồng xử lý chính
 
-Bộ tài liệu này mô tả **code đang chạy như thế nào**, theo từng luồng từ lúc bấm nút đến lúc dữ liệu nằm trong database và quay lại màn hình. Nội dung viết theo code tại commit `9e40e5c` (25/12/2026).
+Bộ tài liệu này mô tả **code đang chạy như thế nào**, theo từng luồng từ lúc bấm nút đến lúc dữ liệu nằm trong database và quay lại màn hình. Nội dung viết theo code ngày 25/12/2026.
 
 Khác với các tài liệu còn lại:
 

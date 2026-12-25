@@ -10,7 +10,7 @@ import {
   weekdayOf,
 } from './gio-list';
 import { formatIsoDate } from './lunar';
-import { sampleIndex } from './test-data';
+import { child, makeIndex, sampleIndex, union } from './test-data';
 import { buildTreeIndex } from './tree-index';
 
 /** Phả đồ mẫu (xem test-data.ts) với ngày mất của một số người. */
@@ -88,6 +88,15 @@ describe('nhãn', () => {
     expect(relationToClan(index, index.person('J')!)).toBe('Chồng của Người E');
     expect(relationToClan(index, index.person('D')!)).toBeNull();
     expect(relationToClan(index, index.person('Q')!)).toBeNull();
+  });
+
+  it('một vợ và một nhóm con chưa rõ mẹ: vẫn là "Vợ", không thành "Vợ cả"', () => {
+    const index = makeIndex({
+      persons: ['A', 'B:f', 'D', 'E'],
+      unions: [union('AB', 'A', 'B'), union('A0', 'A', null)],
+      children: [child('AB', 'D', 1), child('A0', 'E', 1)],
+    });
+    expect(relationToClan(index, index.person('B')!)).toBe('Vợ của Người A');
   });
 
   it('lần giỗ', () => {

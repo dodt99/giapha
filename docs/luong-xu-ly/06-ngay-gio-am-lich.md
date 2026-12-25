@@ -57,7 +57,7 @@ Không có giỗ trong chính năm mất. Biết năm mất thì app ghi thêm "
 
 1. Bỏ qua người **Còn sống**. Tình trạng "Không rõ" mà có ngày mất thì vẫn tính.
 2. Tính các lần giỗ trong khoảng.
-3. Ghi thêm đời, và với dâu/rể thì ghi "Vợ của Nguyễn Văn A".
+3. Ghi thêm đời, và với dâu/rể thì ghi "Vợ của Nguyễn Văn A" (từ hai vợ trở lên mới ghi "Vợ cả", "Vợ hai").
 4. Xếp theo ngày, rồi theo đời, rồi theo tên.
 
 **Lọc theo chi** (`branchMembers()`): người đứng đầu, con cháu ruột và nuôi, cùng vợ/chồng của tất cả. Con riêng của vợ/chồng không tính.
@@ -102,7 +102,7 @@ Bước 304 chỉ có khi ứng dụng lịch gửi lại ETag của lần trư�
 | Khoảng ngày | Từ đầu tháng trước đến hết tháng này năm sau. Khoảng này tự trượt theo thời gian |
 | Nhắc | 9 giờ sáng, trước 7 ngày và trước 1 ngày |
 | Tải lại | App đề nghị 12 giờ một lần. Ứng dụng lịch có thể làm theo hoặc không |
-| Chỉ một chi | Thêm `?chi=<id>` |
+| Chỉ một chi | Thêm `?chi=<id>`. Người đứng đầu chi không còn trong gia phả thì trả 404 |
 | Đổi link | Tạo chuỗi mới, link cũ hỏng ngay |
 | Tắt link, xóa tài khoản | Link trả 404 |
 

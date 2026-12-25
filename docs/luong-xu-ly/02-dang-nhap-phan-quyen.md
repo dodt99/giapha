@@ -60,7 +60,7 @@ Tài khoản này khai báo bằng hai secret `ADMIN_USERNAME` và `ADMIN_PASSWO
 - Quyền của admin gốc tính theo tên (`isOwner()`), không theo cột `role`, nên không ai hạ quyền được trong app.
 - Không đổi mật khẩu, đổi quyền hay xóa admin gốc trong app được; các lệnh đó trả 400.
 
-Đổi secret **không** đăng xuất các máy đang đăng nhập. Xem [mục 2 trong Điểm cần lưu ý](07-diem-can-luu-y.md#2-đổi-admin_password-không-đăng-xuất-các-máy-đang-đăng-nhập).
+Đổi secret **không** đăng xuất các máy đang đăng nhập. Xem [mục 1 trong Điểm cần lưu ý](07-diem-can-luu-y.md#1-đổi-admin_password-không-đăng-xuất-các-máy-đang-đăng-nhập).
 
 ## 2.3. Mỗi request được kiểm tra quyền thế nào
 

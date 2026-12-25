@@ -10,7 +10,7 @@ import { Dialog, Segmented } from '../components/form';
 import { GioDayList } from '../components/GioList';
 import { PersonPicker } from '../components/PersonPicker';
 import { GenderDot, TreeGate } from '../components/tree';
-import { Button, Card } from '../components/ui';
+import { Button, Card, ErrorBox } from '../components/ui';
 import { todaySolar } from '../format';
 import {
   gioRange,
@@ -117,6 +117,12 @@ function GioOverview({ index }: { index: TreeIndex }) {
           </Button>
         )}
       </div>
+
+      {view.chi && !head && (
+        <ErrorBox>
+          Không tìm thấy người đứng đầu chi này, có thể đã bị xóa khỏi gia phả. Đang hiện ngày giỗ của cả họ.
+        </ErrorBox>
+      )}
 
       {view.view === 'thang' && (
         <MonthCalendar

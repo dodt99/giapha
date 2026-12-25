@@ -76,7 +76,7 @@ Máy chủ kiểm tra lại: họ tên bắt buộc; người còn sống không
 
 **Thêm thủy tổ** là hai lần ghi nối tiếp: tạo người, rồi đặt `rootPersonId`. Lần thứ hai lỗi thì người vẫn được tạo, và app nhắc bấm "Đặt làm thủy tổ".
 
-**Sửa người** gửi lại mọi trường trong form, không chỉ trường vừa đổi. Hai admin cùng sửa một người thì [người lưu sau ghi đè](07-diem-can-luu-y.md#3-hai-admin-cùng-sửa-người-lưu-sau-ghi-đè).
+**Sửa người** gửi lại mọi trường trong form, không chỉ trường vừa đổi. Hai admin cùng sửa một người thì [người lưu sau ghi đè](07-diem-can-luu-y.md#2-hai-admin-cùng-sửa-người-lưu-sau-ghi-đè).
 
 ## 4.4. Thêm người thân
 
@@ -112,7 +112,7 @@ flowchart TD
   G -- "không" --> I["Tạo cặp chỉ có Y, nối X vào"]
 ```
 
-Để ý ô "Điền Y vào cặp đó": thêm mẹ cho một người con là thêm cho **cả** các anh chị em cùng cặp "chưa rõ mẹ". Xem [mục 4 trong Điểm cần lưu ý](07-diem-can-luu-y.md#4-thêm-mẹ-cho-một-người-con-là-thêm-cho-cả-nhóm-chưa-rõ-mẹ).
+Để ý ô "Điền Y vào cặp đó": thêm mẹ cho một người con là thêm cho **cả** các anh chị em cùng cặp "chưa rõ mẹ". Xem [mục 3 trong Điểm cần lưu ý](07-diem-can-luu-y.md#3-thêm-mẹ-cho-một-người-con-là-thêm-cho-cả-nhóm-chưa-rõ-mẹ).
 
 ### Lưu xong thì đi đâu
 
